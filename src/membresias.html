@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Membresías · Gimnasio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --floor: #17382f;
+    --floor-2: #21493e;
+    --chalk: #f1f0ea;
+    --paper: #fbfaf6;
+    --tape: #f2c230;
+    --iron: #25282a;
+    --steel: #7d8588;
+    --line: #d9d7cd;
+    --danger: #b3261e;
+    --ok: #2e7d4f;
+    --display: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
+    --body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--body);
+    color: var(--iron);
+    background: var(--chalk);
+    line-height: 1.5;
+  }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--tape); outline-offset: 2px; }
+
+  /* ---------- Encabezado ---------- */
+  header.top {
+    background: var(--floor);
+    color: var(--chalk);
+    padding: 28px clamp(16px, 4vw, 48px) 0;
+    position: relative;
+  }
+  header.top::after { /* cinta de pista */
+    content: "";
+    display: block;
+    height: 8px;
+    margin: 28px calc(-1 * clamp(16px, 4vw, 48px)) 0;
+    background: repeating-linear-gradient(90deg, var(--tape) 0 36px, var(--floor) 36px 54px);
+  }
+  .top-inner {
+    max-width: 1180px; margin: 0 auto;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+  }
+  h1 {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(44px, 8vw, 84px);
+    line-height: .92;
+    letter-spacing: .01em;
+    margin: 0;
+    text-transform: uppercase;
+  }
+  .top p { margin: 10px 0 0; color: #bfd0c8; max-width: 46ch; }
+  .stats { display: flex; gap: 28px; padding-bottom: 6px; }
+  .stat b {
+    display: block; font-family: var(--display); font-size: 40px; line-height: 1; font-weight: 700; color: var(--tape);
+  }
+  .stat span { font-size: 14px; color: #bfd0c8; }
+
+  /* ---------- Layout ---------- */
+  main {
+    max-width: 1180px; margin: 0 auto;
+    padding: 32px clamp(16px, 4vw, 48px) 80px;
+    display: grid; grid-template-columns: 360px 1fr; gap: 32px; align-items: start;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+  /* ---------- Formulario ---------- */
+  .panel {
+    background: var(--paper);
+    border: 2px solid var(--iron);
+    border-radius: 4px;
+    position: sticky; top: 16px;
+  }
+  @media (max-width: 900px) { .panel { position: static; } }
+  .panel h2 {
+    margin: 0; padding: 14px 20px;
+    font-family: var(--display); font-weight: 700; font-size: 26px; letter-spacing: .02em;
+    background: var(--iron); color: var(--chalk);
+  }
+  .panel.editing h2 { background: var(--tape); color: var(--iron); }
+  form { padding: 20px; display: grid; gap: 16px; }
+  label.field { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
+  label.field small { font-weight: 400; color: var(--steel); }
+  input[type=text], input[type=number], textarea {
+    width: 100%;
+    padding: 10px 12px;
+    background: #fff;
+    border: 1.5px solid var(--steel);
+    border-radius: 3px;
+  }
+  input:focus, textarea:focus { border-color: var(--floor); outline: 3px solid rgba(242,194,48,.55); outline-offset: 0; }
+  textarea { min-height: 110px; resize: vertical; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .switch {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px; border: 1.5px dashed var(--steel); border-radius: 3px; cursor: pointer;
+    font-weight: 600;
+  }
+  .switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .track {
+    width: 52px; height: 28px; border-radius: 14px; background: var(--steel);
+    position: relative; transition: background .15s; flex: none;
+  }
+  .track::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; transition: transform .15s;
+  }
+  .switch input:checked + .track { background: var(--ok); }
+  .switch input:checked + .track::after { transform: translateX(24px); }
+  .switch input:focus-visible + .track { outline: 3px solid var(--tape); outline-offset: 2px; }
+
+  .actions { display: flex; gap: 10px; }
+  .btn {
+    cursor: pointer; border: 2px solid var(--iron); border-radius: 3px; background: transparent;
+    padding: 10px 18px; font-weight: 600;
+    transition: background .12s, color .12s;
+  }
+  .btn:hover { background: var(--iron); color: var(--chalk); }
+  .btn.primary { background: var(--floor); border-color: var(--floor); color: var(--chalk); flex: 1; font-size: 16px; }
+  .btn.primary:hover { background: var(--floor-2); }
+  .btn.danger { border-color: var(--danger); color: var(--danger); }
+  .btn.danger:hover { background: var(--danger); color: #fff; }
+  .btn[disabled] { opacity: .55; cursor: wait; }
+  .btn.small { padding: 6px 12px; font-size: 14px; }
+
+  .form-error {
+    display: none; padding: 10px 12px; border-left: 4px solid var(--danger);
+    background: #f9e3e1; font-size: 14px;
+  }
+  .form-error.show { display: block; }
+
+  /* ---------- Lista ---------- */
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    margin-bottom: 20px;
+  }
+  .toolbar h2 { margin: 0; font-family: var(--display); font-size: 32px; font-weight: 700; }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .seg { display: inline-flex; border: 2px solid var(--iron); border-radius: 3px; overflow: hidden; }
+  .seg button {
+    border: 0; background: transparent; padding: 7px 14px; cursor: pointer; font-weight: 600; font-size: 14px;
+  }
+  .seg button + button { border-left: 2px solid var(--iron); }
+  .seg button[aria-pressed=true] { background: var(--iron); color: var(--chalk); }
+  .sort {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 20px; }
+
+  .pass {
+    background: var(--paper);
+    border: 2px solid var(--iron);
+    border-radius: 4px;
+    display: flex; flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  .pass.off { background: #ecebe4; border-style: dashed; border-color: var(--steel); }
+  .pass.off .price, .pass.off h3 { color: var(--steel); }
+  .pass-head { padding: 18px 20px 0; display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+  .pass h3 {
+    margin: 0; font-family: var(--display); font-size: 34px; line-height: 1; font-weight: 800; text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .badge {
+    flex: none; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 20px;
+    background: #d6ecdf; color: #1c5a37;
+  }
+  .pass.off .badge { background: #dcdad0; color: #5c6265; }
+  .price-line { padding: 14px 20px 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .price { font-family: var(--display); font-size: 54px; font-weight: 700; line-height: 1; }
+  .price sup { font-size: 24px; margin-right: 2px; vertical-align: top; position: relative; top: 6px; }
+  .per { color: var(--steel); font-size: 14px; }
+  .meta { padding: 6px 20px 0; font-size: 14px; color: var(--steel); }
+  .meta b { color: var(--iron); }
+  ul.perks { list-style: none; margin: 14px 0 0; padding: 0 20px; display: grid; gap: 6px; flex: 1; }
+  ul.perks li { padding-left: 24px; position: relative; font-size: 15px; }
+  ul.perks li::before {
+    content: ""; position: absolute; left: 2px; top: 6px; width: 12px; height: 7px;
+    border-left: 3px solid var(--floor); border-bottom: 3px solid var(--floor);
+    transform: rotate(-45deg);
+  }
+  .pass.off ul.perks li::before { border-color: var(--steel); }
+  ul.perks li.none { color: var(--steel); font-style: italic; }
+  ul.perks li.none::before { display: none; }
+  .pass-foot { /* perforado tipo ticket */
+    margin-top: 18px; padding: 14px 20px; display: flex; gap: 8px;
+    border-top: 2px dashed var(--steel);
+  }
+  .pass-foot .btn { flex: 1; }
+  .pass.is-editing { box-shadow: 0 0 0 4px var(--tape); }
+
+  .empty, .loading {
+    grid-column: 1 / -1; padding: 48px 20px; text-align: center;
+    border: 2px dashed var(--steel); border-radius: 4px; color: var(--iron);
+  }
+  .empty strong { font-family: var(--display); font-size: 28px; display: block; }
+  .empty p { margin: 6px 0 0; color: var(--steel); }
+
+  /* ---------- Toast y diálogo ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px);
+    background: var(--iron); color: var(--chalk); padding: 12px 20px; border-radius: 3px;
+    border-left: 6px solid var(--tape); opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s; z-index: 50; max-width: calc(100vw - 32px);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.err { border-left-color: #ff6b61; }
+
+  dialog {
+    border: 2px solid var(--iron); border-radius: 4px; padding: 0; max-width: 420px; width: calc(100vw - 32px);
+    background: var(--paper); color: var(--iron);
+  }
+  dialog::backdrop { background: rgba(23,56,47,.6); }
+  dialog .d-body { padding: 22px; }
+  dialog h3 { margin: 0 0 8px; font-family: var(--display); font-size: 28px; }
+  dialog p { margin: 0; }
+  dialog .d-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 0 22px 22px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <div>
+      <h1>Membresías</h1>
+      <p>Planes y precios del gimnasio. Crea un plan una vez y úsalo en el resto de los módulos.</p>
+    </div>
+    <div class="stats" aria-live="polite">
+      <div class="stat"><b id="stTotal">0</b><span>planes</span></div>
+      <div class="stat"><b id="stActivos">0</b><span>activos</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ============ FORMULARIO ============ -->
+  <section class="panel" id="panel" aria-labelledby="formTitulo">
+    <h2 id="formTitulo">Nuevo plan</h2>
+    <form id="form" novalidate>
+      <div class="form-error" id="formError" role="alert"></div>
+
+      <label class="field">
+        Nombre del plan
+        <input type="text" id="nombre" maxlength="60" placeholder="Ej. Mensual" required>
+      </label>
+
+      <div class="row">
+        <label class="field">
+          Costo (MXN)
+          <input type="number" id="precio" min="0" step="0.01" placeholder="499" required>
+        </label>
+        <label class="field">
+          Duración (días)
+          <input type="number" id="duracionDias" min="1" step="1" placeholder="30" required>
+        </label>
+      </div>
+
+      <label class="field">
+        Beneficios
+        <textarea id="beneficios" placeholder="Acceso a pesas&#10;Clases grupales&#10;Casillero"></textarea>
+        <small>Uno por línea, o separados por comas.</small>
+      </label>
+
+      <label class="switch" for="activa">
+        <span>Plan activo</span>
+        <input type="checkbox" id="activa" checked>
+        <span class="track" aria-hidden="true"></span>
+      </label>
+
+      <div class="actions">
+        <button type="submit" class="btn primary" id="btnGuardar">Crear plan</button>
+        <button type="button" class="btn" id="btnCancelar" hidden>Cancelar</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ============ LISTA ============ -->
+  <section aria-labelledby="listaTitulo">
+    <div class="toolbar">
+      <h2 id="listaTitulo">Catálogo</h2>
+      <div class="filters">
+        <div class="seg" role="group" aria-label="Filtrar por estado">
+          <button type="button" data-filtro="todas" aria-pressed="true">Todas</button>
+          <button type="button" data-filtro="true" aria-pressed="false">Activas</button>
+          <button type="button" data-filtro="false" aria-pressed="false">Inactivas</button>
+        </div>
+        <label class="sort">
+          <input type="checkbox" id="ordenPrecio"> Ordenar por precio
+        </label>
+      </div>
+    </div>
+    <div class="grid" id="lista" aria-live="polite"></div>
+  </section>
+</main>
+
+<dialog id="dlgEliminar">
+  <div class="d-body">
+    <h3>¿Eliminar este plan?</h3>
+    <p id="dlgTexto"></p>
+  </div>
+  <div class="d-actions">
+    <button class="btn" id="dlgNo" type="button">Conservar</button>
+    <button class="btn danger" id="dlgSi" type="button">Eliminar plan</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* =====================================================
+   CONFIGURACIÓN
+   - Si sirves este archivo desde el mismo Express (carpeta "public"),
+     deja la ruta relativa.
+   - Si lo abres directo (file://) o desde otro puerto, usa la URL completa,
+     por ejemplo: 'http://localhost:3000/api/membresias'
+     y activa CORS en el servidor (npm i cors → app.use(cors())).
+   ===================================================== */
+const API_URL = '/api/membresias';
+
+const $ = (id) => document.getElementById(id);
+const el = {
+  panel: $('panel'), form: $('form'), titulo: $('formTitulo'), error: $('formError'),
+  nombre: $('nombre'), precio: $('precio'), dias: $('duracionDias'),
+  beneficios: $('beneficios'), activa: $('activa'),
+  guardar: $('btnGuardar'), cancelar: $('btnCancelar'),
+  lista: $('lista'), orden: $('ordenPrecio'),
+  total: $('stTotal'), activos: $('stActivos'),
+  toast: $('toast'), dlg: $('dlgEliminar'), dlgTexto: $('dlgTexto'),
+};
+
+let planes = [];
+let filtro = 'todas';
+let editandoId = null;
+let porEliminar = null;
+
+const money = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- Comunicación con la API ---------- */
+async function api(path = '', options = {}) {
+  let res;
+  try {
+    res = await fetch(API_URL + path, {
+      headers: { 'Content-Type': 'application/json' },
+      ...options,
+    });
+  } catch {
+    throw new Error('No se pudo conectar con el servidor. Revisa que esté encendido y que API_URL sea correcta.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(traducirError(data));
+  return data;
+}
+
+function traducirError(data) {
+  const raw = data.error || data.mensaje || 'Error desconocido';
+  if (/E11000|duplicate key/i.test(raw)) return 'Ya existe un plan con ese nombre. Elige otro nombre.';
+  if (/validation failed/i.test(raw)) return data.mensaje + ': ' + raw.replace(/^.*validation failed:\s*/i, '');
+  return data.mensaje && data.mensaje !== raw ? `${data.mensaje}: ${raw}` : raw;
+}
+
+/* ---------- Cargar y pintar ---------- */
+async function cargar() {
+  el.lista.innerHTML = '<div class="loading">Cargando planes…</div>';
+  const params = new URLSearchParams();
+  if (filtro !== 'todas') params.set('activa', filtro);
+  if (el.orden.checked) params.set('orden', 'precio');
+  try {
+    planes = await api(params.toString() ? '?' + params : '');
+    pintar();
+    actualizarStats();
+  } catch (e) {
+    el.lista.innerHTML = `<div class="empty"><strong>No se pudo cargar el catálogo</strong><p>${esc(e.message)}</p></div>`;
+  }
+}
+
+// Las estadísticas siempre cuentan todos los planes, sin importar el filtro
+async function actualizarStats() {
+  try {
+    const todos = filtro === 'todas' ? planes : await api();
+    el.total.textContent = todos.length;
+    el.activos.textContent = todos.filter((p) => p.activa).length;
+  } catch { /* no es crítico */ }
+}
+
+function pintar() {
+  if (!planes.length) {
+    el.lista.innerHTML = `<div class="empty"><strong>Aún no hay planes aquí</strong>
+      <p>${filtro === 'todas' ? 'Crea el primero con el formulario.' : 'Ningún plan coincide con este filtro.'}</p></div>`;
+    return;
+  }
+  el.lista.innerHTML = planes.map((p) => {
+    const porDia = p.duracionDias > 0 ? p.precio / p.duracionDias : 0;
+    const perks = (p.beneficios || []).length
+      ? p.beneficios.map((b) => `<li>${esc(b)}</li>`).join('')
+      : '<li class="none">Sin beneficios registrados</li>';
+    return `
+    <article class="pass ${p.activa ? '' : 'off'} ${p._id === editandoId ? 'is-editing' : ''}">
+      <div class="pass-head">
+        <h3>${esc(p.nombre)}</h3>
+        <span class="badge">${p.activa ? 'Activa' : 'Inactiva'}</span>
+      </div>
+      <div class="price-line">
+        <div class="price"><sup>$</sup>${money.format(p.precio)}</div>
+        <div class="per">≈ $${money.format(Math.round(porDia * 100) / 100)} por día</div>
+      </div>
+      <div class="meta">Vigencia: <b>${p.duracionDias} ${p.duracionDias === 1 ? 'día' : 'días'}</b></div>
+      <ul class="perks">${perks}</ul>
+      <div class="pass-foot">
+        <button class="btn small" data-accion="editar" data-id="${p._id}">Editar</button>
+        <button class="btn small danger" data-accion="eliminar" data-id="${p._id}">Eliminar</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+/* ---------- Formulario ---------- */
+function leerBeneficios(texto) {
+  return texto.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
+}
+
+function mostrarError(msg) {
+  el.error.textContent = msg;
+  el.error.classList.toggle('show', !!msg);
+}
+
+function resetForm() {
+  editandoId = null;
+  el.form.reset();
+  el.activa.checked = true;
+  el.titulo.textContent = 'Nuevo plan';
+  el.guardar.textContent = 'Crear plan';
+  el.cancelar.hidden = true;
+  el.panel.classList.remove('editing');
+  mostrarError('');
+  pintar();
+}
+
+function editar(id) {
+  const p = planes.find((x) => x._id === id);
+  if (!p) return;
+  editandoId = id;
+  el.nombre.value = p.nombre;
+  el.precio.value = p.precio;
+  el.dias.value = p.duracionDias;
+  el.beneficios.value = (p.beneficios || []).join('\n');
+  el.activa.checked = p.activa;
+  el.titulo.textContent = 'Editando: ' + p.nombre;
+  el.guardar.textContent = 'Guardar cambios';
+  el.cancelar.hidden = false;
+  el.panel.classList.add('editing');
+  mostrarError('');
+  pintar();
+  el.panel.scrollIntoView({ block: 'nearest' });
+  el.nombre.focus();
+}
+
+function validar(d) {
+  if (!d.nombre) return 'Escribe el nombre del plan.';
+  if (!Number.isFinite(d.precio) || d.precio < 0) return 'El costo debe ser 0 o mayor.';
+  if (!Number.isInteger(d.duracionDias) || d.duracionDias < 1) return 'La duración debe ser de al menos 1 día.';
+  return '';
+}
+
+el.form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const datos = {
+    nombre: el.nombre.value.trim(),
+    precio: parseFloat(el.precio.value),
+    duracionDias: parseInt(el.dias.value, 10),
+    beneficios: leerBeneficios(el.beneficios.value),
+    activa: el.activa.checked,
+  };
+  const msg = validar(datos);
+  if (msg) return mostrarError(msg);
+  mostrarError('');
+
+  const editando = !!editandoId;
+  el.guardar.disabled = true;
+  try {
+    await api(editando ? '/' + editandoId : '', {
+      method: editando ? 'PUT' : 'POST',
+      body: JSON.stringify(datos),
+    });
+    resetForm();
+    await cargar();
+    avisar(editando ? 'Cambios guardados' : 'Plan creado');
+  } catch (err) {
+    mostrarError(err.message);
+  } finally {
+    el.guardar.disabled = false;
+  }
+});
+
+el.cancelar.addEventListener('click', resetForm);
+
+/* ---------- Lista: editar / eliminar ---------- */
+el.lista.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-accion]');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  if (btn.dataset.accion === 'editar') return editar(id);
+  const p = planes.find((x) => x._id === id);
+  if (!p) return;
+  porEliminar = p;
+  el.dlgTexto.textContent = `Se borrará "${p.nombre}" del catálogo. Esta acción no se puede deshacer.`;
+  el.dlg.showModal();
+});
+
+$('dlgNo').addEventListener('click', () => el.dlg.close());
+$('dlgSi').addEventListener('click', async () => {
+  if (!porEliminar) return;
+  const { _id, nombre } = porEliminar;
+  el.dlg.close();
+  try {
+    await api('/' + _id, { method: 'DELETE' });
+    if (editandoId === _id) resetForm();
+    await cargar();
+    avisar(`Plan "${nombre}" eliminado`);
+  } catch (err) {
+    avisar(err.message, true);
+  }
+  porEliminar = null;
+});
+
+/* ---------- Filtros ---------- */
+document.querySelectorAll('.seg button').forEach((b) => {
+  b.addEventListener('click', () => {
+    filtro = b.dataset.filtro;
+    document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    cargar();
+  });
+});
+el.orden.addEventListener('change', cargar);
+
+/* ---------- Aviso ---------- */
+let toastTimer;
+function avisar(texto, esError = false) {
+  el.toast.textContent = texto;
+  el.toast.classList.toggle('err', esError);
+  el.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.toast.classList.remove('show'), 3200);
+}
+
+cargar();
+</script>
+</body>
+</html>
