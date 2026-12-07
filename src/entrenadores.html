@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrenadores · Gimnasio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header class="top">
+  <nav class="nav" id="nav" aria-label="Principal"></nav>
+  <div class="top-inner">
+    <div>
+      <h1>Entrenadores</h1>
+      <p>El equipo que dirige las clases: especialidad, turno y contacto.</p>
+    </div>
+    <div class="stats" aria-live="polite">
+      <div class="stat"><b id="stTotal">0</b><span>entrenadores</span></div>
+      <div class="stat"><b id="stActivos">0</b><span>activos</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="panel" id="panel" aria-labelledby="formTitulo">
+    <h2 id="formTitulo">Nuevo entrenador</h2>
+    <form id="form" novalidate>
+      <div class="form-error" id="formError" role="alert"></div>
+
+      <label class="field">Nombre
+        <input type="text" id="nombre" maxlength="80" placeholder="Ej. Luis Ramírez" autocomplete="off" required>
+      </label>
+      <label class="field">Especialidad
+        <input type="text" id="especialidad" maxlength="60" placeholder="Crossfit, Yoga, Spinning…" autocomplete="off" required>
+      </label>
+      <div class="row">
+        <label class="field">Turno
+          <select id="turno" required>
+            <option value="">Elige…</option><option>Matutino</option><option>Vespertino</option><option>Mixto</option>
+          </select>
+        </label>
+        <label class="field">Teléfono
+          <input type="tel" id="telefono" placeholder="5512345678" required>
+        </label>
+      </div>
+      <label class="switch" for="activo">
+        <span>Entrenador activo</span>
+        <input type="checkbox" id="activo" checked>
+        <span class="track" aria-hidden="true"></span>
+      </label>
+
+      <div class="actions">
+        <button type="submit" class="btn primary" id="btnGuardar">Registrar entrenador</button>
+        <button type="button" class="btn" id="btnCancelar" hidden>Cancelar</button>
+      </div>
+    </form>
+  </section>
+
+  <section aria-labelledby="listaTitulo">
+    <div class="toolbar">
+      <h2 id="listaTitulo">Plantilla</h2>
+      <div class="filters">
+        <input type="search" id="buscar" placeholder="Buscar especialidad…" aria-label="Buscar por especialidad">
+        <div class="seg" role="group" aria-label="Filtrar por turno">
+          <button type="button" data-filtro="" aria-pressed="true">Todos</button>
+          <button type="button" data-filtro="Matutino" aria-pressed="false">Matutino</button>
+          <button type="button" data-filtro="Vespertino" aria-pressed="false">Vespertino</button>
+          <button type="button" data-filtro="Mixto" aria-pressed="false">Mixto</button>
+        </div>
+      </div>
+    </div>
+    <div class="grid" id="lista" aria-live="polite"></div>
+  </section>
+</main>
+
+<script src="js/app.js"></script>
+<script>
+const API = '/api/entrenadores';
+const form = $('#form');
+let lista = [];
+let editandoId = null;
+let filtroTurno = '';
+
+async function cargar() {
+  const q = new URLSearchParams();
+  if (filtroTurno) q.set('turno', filtroTurno);
+  if ($('#buscar').value.trim()) q.set('especialidad', $('#buscar').value.trim());
+  $('#lista').innerHTML = '<div class="loading skeleton">Cargando entrenadores…</div>';
+  try {
+    lista = await api(`${API}?${q}`);
+    pintar();
+  } catch (e) {
+    $('#lista').innerHTML = `<div class="empty"><strong>No se pudo cargar</strong><p>${esc(e.message)}</p></div>`;
+  }
+  try {
+    const todos = await api(API);
+    $('#stTotal').textContent = todos.length;
+    $('#stActivos').textContent = todos.filter((t) => t.activo).length;
+  } catch { /* ya notificado */ }
+}
+
+function pintar() {
+  if (!lista.length) {
+    $('#lista').innerHTML = '<div class="empty"><strong>Sin entrenadores</strong><p>Agrega uno con el formulario o cambia los filtros.</p></div>';
+    return;
+  }
+  $('#lista').innerHTML = lista.map((t) => `
+    <article class="card ${t.activo ? '' : 'off'} ${t._id === editandoId ? 'is-editing' : ''}">
+      <div class="card-head">
+        <div class="avatar" aria-hidden="true">${esc(iniciales(t.nombre))}</div>
+        <div style="min-width:0;flex:1">
+          <h3>${esc(t.nombre)}</h3>
+          <div class="sub">${esc(t.especialidad)}</div>
+        </div>
+        <span class="badge ${t.activo ? 'ok-chip' : ''}">${t.activo ? 'Activo' : 'Inactivo'}</span>
+      </div>
+      <div class="card-body">
+        <div class="kv"><span>Turno</span><b>${esc(t.turno)}</b></div>
+        <div class="kv"><span>Teléfono</span><b>${esc(t.telefono)}</b></div>
+      </div>
+      <div class="card-foot">
+        <button class="btn small" data-a="editar" data-id="${t._id}">Editar</button>
+        <button class="btn small danger" data-a="eliminar" data-id="${t._id}">Eliminar</button>
+      </div>
+    </article>`).join('');
+}
+
+function validar() {
+  const malos = [];
+  if (!$('#nombre').value.trim()) malos.push('nombre');
+  if (!$('#especialidad').value.trim()) malos.push('especialidad');
+  if (!$('#turno').value) malos.push('turno');
+  if (!/^[\d\s+()-]{7,}$/.test($('#telefono').value.trim())) malos.push('telefono');
+  marcarInvalidos(malos);
+  if (malos.length) mostrarError('Completa los campos marcados. El teléfono debe tener al menos 7 dígitos.');
+  return !malos.length;
+}
+
+function salirEdicion() {
+  editandoId = null;
+  form.reset();
+  marcarInvalidos([]); mostrarError('');
+  $('#panel').classList.remove('editing');
+  $('#formTitulo').textContent = 'Nuevo entrenador';
+  $('#btnGuardar').textContent = 'Registrar entrenador';
+  $('#btnCancelar').hidden = true;
+  pintar();
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  mostrarError('');
+  if (!validar()) return;
+  const datos = {
+    nombre: $('#nombre').value.trim(),
+    especialidad: $('#especialidad').value.trim(),
+    turno: $('#turno').value,
+    telefono: $('#telefono').value.trim(),
+    activo: $('#activo').checked,
+  };
+  const btn = $('#btnGuardar');
+  btn.disabled = true;
+  try {
+    if (editandoId) {
+      await api(`${API}/${editandoId}`, { method: 'PUT', body: datos });
+      toast('Entrenador actualizado ✔');
+    } else {
+      await api(API, { method: 'POST', body: datos });
+      toast('Entrenador registrado ✔');
+    }
+    salirEdicion();
+    await cargar();
+  } catch (err) {
+    mostrarError(err.message);
+    toast(err.message, true);
+  } finally { btn.disabled = false; }
+});
+
+$('#btnCancelar').addEventListener('click', salirEdicion);
+
+$('#lista').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  const t = lista.find((x) => x._id === b.dataset.id);
+  if (!t) return;
+  if (b.dataset.a === 'editar') {
+    editandoId = t._id;
+    $('#nombre').value = t.nombre; $('#especialidad').value = t.especialidad;
+    $('#turno').value = t.turno; $('#telefono').value = t.telefono; $('#activo').checked = t.activo;
+    $('#panel').classList.add('editing');
+    $('#formTitulo').textContent = 'Editar entrenador';
+    $('#btnGuardar').textContent = 'Guardar cambios';
+    $('#btnCancelar').hidden = false;
+    pintar();
+    $('#nombre').focus();
+    if (matchMedia('(max-width:900px)').matches) $('#panel').scrollIntoView();
+  } else if (await confirmar('¿Eliminar entrenador?', `Se borrará a ${t.nombre}. Las clases que dirige quedarán sin entrenador válido.`, 'Eliminar entrenador')) {
+    try {
+      await api(`${API}/${t._id}`, { method: 'DELETE' });
+      toast('Entrenador eliminado');
+      if (editandoId === t._id) salirEdicion();
+      await cargar();
+    } catch (err) { toast(err.message, true); }
+  }
+});
+
+$('.seg').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  filtroTurno = b.dataset.filtro;
+  $$('.seg button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  cargar();
+});
+$('#buscar').addEventListener('input', debounce(cargar, 300));
+
+cargar();
+</script>
+</body>
+</html>

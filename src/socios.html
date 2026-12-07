@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Socios · Gimnasio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header class="top">
+  <nav class="nav" id="nav" aria-label="Principal"></nav>
+  <div class="top-inner">
+    <div>
+      <h1>Socios</h1>
+      <p>Registro de los miembros del gimnasio y la membresía que tienen contratada.</p>
+    </div>
+    <div class="stats" aria-live="polite">
+      <div class="stat"><b id="stTotal">0</b><span>socios</span></div>
+      <div class="stat"><b id="stActivos">0</b><span>activos</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="panel" id="panel" aria-labelledby="formTitulo">
+    <h2 id="formTitulo">Nuevo socio</h2>
+    <form id="form" novalidate>
+      <div class="form-error" id="formError" role="alert"></div>
+      <p class="hint" id="sinPlanes" hidden>Aún no hay membresías activas. <a href="membresias.html">Crea una primero</a>.</p>
+
+      <label class="field">Nombre completo
+        <input type="text" id="nombre" maxlength="80" placeholder="Ej. Ana Pérez" autocomplete="off" required>
+      </label>
+      <label class="field">Correo
+        <input type="email" id="correo" placeholder="ana@correo.com" autocomplete="off" required>
+      </label>
+      <div class="row">
+        <label class="field">Teléfono
+          <input type="tel" id="telefono" placeholder="5512345678" required>
+        </label>
+        <label class="field">Estado
+          <select id="estado">
+            <option>Activo</option><option>Vencido</option><option>Suspendido</option>
+          </select>
+        </label>
+      </div>
+      <label class="field">Membresía
+        <select id="membresiaId" required><option value="">Cargando…</option></select>
+      </label>
+
+      <div class="actions">
+        <button type="submit" class="btn primary" id="btnGuardar">Registrar socio</button>
+        <button type="button" class="btn" id="btnCancelar" hidden>Cancelar</button>
+      </div>
+    </form>
+  </section>
+
+  <section aria-labelledby="listaTitulo">
+    <div class="toolbar">
+      <h2 id="listaTitulo">Directorio</h2>
+      <div class="filters">
+        <input type="search" id="buscar" placeholder="Buscar por nombre…" aria-label="Buscar por nombre">
+        <div class="seg" role="group" aria-label="Filtrar por estado">
+          <button type="button" data-filtro="" aria-pressed="true">Todos</button>
+          <button type="button" data-filtro="Activo" aria-pressed="false">Activos</button>
+          <button type="button" data-filtro="Vencido" aria-pressed="false">Vencidos</button>
+          <button type="button" data-filtro="Suspendido" aria-pressed="false">Suspendidos</button>
+        </div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Socio</th><th>Teléfono</th><th>Membresía</th><th>Estado</th><th><span class="sr" hidden>Acciones</span></th></tr></thead>
+        <tbody id="lista" aria-live="polite"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script src="js/app.js"></script>
+<script>
+const API = '/api/socios';
+const form = $('#form');
+let socios = [];        // lista cargada
+let planes = [];        // membresías activas
+let editandoId = null;
+let filtroEstado = '';
+
+const CLASE_ESTADO = { Activo: 'ok-chip', Vencido: 'warn-chip', Suspendido: 'bad-chip' };
+
+/* ---------- Carga ---------- */
+async function cargarPlanes() {
+  try {
+    planes = await api('/api/membresias');
+  } catch (e) { toast(e.message, true); planes = []; }
+  const sel = $('#membresiaId');
+  const actual = sel.value;
+  sel.innerHTML = '<option value="">Selecciona un plan…</option>' + planes.map((p) =>
+    `<option value="${p._id}"${p.activa ? '' : ' disabled'}>${esc(p.nombre)} · $${p.precio}${p.activa ? '' : ' (inactivo)'}</option>`).join('');
+  sel.value = actual;
+  $('#sinPlanes').hidden = planes.some((p) => p.activa);
+}
+
+async function cargar() {
+  const q = new URLSearchParams();
+  if (filtroEstado) q.set('estado', filtroEstado);
+  if ($('#buscar').value.trim()) q.set('nombre', $('#buscar').value.trim());
+  $('#lista').innerHTML = '<tr><td colspan="5" class="skeleton">Cargando socios…</td></tr>';
+  try {
+    socios = await api(`${API}?${q}`);
+    pintar();
+  } catch (e) {
+    $('#lista').innerHTML = `<tr><td colspan="5"><div class="empty"><strong>No se pudo cargar</strong><p>${esc(e.message)}</p></div></td></tr>`;
+  }
+  actualizarStats();
+}
+
+async function actualizarStats() {
+  try {
+    const todos = await api(API);
+    $('#stTotal').textContent = todos.length;
+    $('#stActivos').textContent = todos.filter((s) => s.estado === 'Activo').length;
+  } catch { /* el error ya se mostró */ }
+}
+
+function pintar() {
+  const tb = $('#lista');
+  if (!socios.length) {
+    tb.innerHTML = `<tr><td colspan="5"><div class="empty"><strong>Sin socios</strong><p>Registra al primero con el formulario o cambia los filtros.</p></div></td></tr>`;
+    return;
+  }
+  tb.innerHTML = socios.map((s) => `
+    <tr class="${s._id === editandoId ? 'is-editing' : ''}">
+      <td><b>${esc(s.nombre)}</b><div class="sub">${esc(s.correo)}</div></td>
+      <td>${esc(s.telefono)}</td>
+      <td>${s.membresiaId ? esc(s.membresiaId.nombre) : '<span class="sub">Sin plan</span>'}</td>
+      <td><span class="chip ${CLASE_ESTADO[s.estado] || ''}">${esc(s.estado)}</span></td>
+      <td class="acts">
+        <button class="btn small" data-a="editar" data-id="${s._id}">Editar</button>
+        <button class="btn small danger" data-a="eliminar" data-id="${s._id}">Eliminar</button>
+      </td>
+    </tr>`).join('');
+}
+
+/* ---------- Formulario ---------- */
+function validar() {
+  const malos = [];
+  if (!$('#nombre').value.trim()) malos.push('nombre');
+  if (!/^\S+@\S+\.\S+$/.test($('#correo').value.trim())) malos.push('correo');
+  if (!/^[\d\s+()-]{7,}$/.test($('#telefono').value.trim())) malos.push('telefono');
+  if (!$('#membresiaId').value) malos.push('membresiaId');
+  marcarInvalidos(malos);
+  if (malos.length) mostrarError('Revisa los campos marcados: nombre, correo válido, teléfono (mín. 7 dígitos) y membresía.');
+  return !malos.length;
+}
+
+function salirEdicion() {
+  editandoId = null;
+  form.reset();
+  marcarInvalidos([]); mostrarError('');
+  $('#panel').classList.remove('editing');
+  $('#formTitulo').textContent = 'Nuevo socio';
+  $('#btnGuardar').textContent = 'Registrar socio';
+  $('#btnCancelar').hidden = true;
+  pintar();
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  mostrarError('');
+  if (!validar()) return;
+  const datos = {
+    nombre: $('#nombre').value.trim(),
+    correo: $('#correo').value.trim(),
+    telefono: $('#telefono').value.trim(),
+    estado: $('#estado').value,
+    membresiaId: $('#membresiaId').value,
+  };
+  const btn = $('#btnGuardar');
+  btn.disabled = true;
+  try {
+    if (editandoId) {
+      await api(`${API}/${editandoId}`, { method: 'PUT', body: datos });
+      toast('Socio actualizado ✔');
+    } else {
+      await api(API, { method: 'POST', body: datos });
+      toast('Socio registrado ✔');
+    }
+    salirEdicion();
+    await cargar();
+  } catch (err) {
+    mostrarError(err.message);
+    toast(err.message, true);
+  } finally { btn.disabled = false; }
+});
+
+$('#btnCancelar').addEventListener('click', salirEdicion);
+
+/* ---------- Acciones de la tabla ---------- */
+$('#lista').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  const s = socios.find((x) => x._id === b.dataset.id);
+  if (!s) return;
+  if (b.dataset.a === 'editar') {
+    editandoId = s._id;
+    $('#nombre').value = s.nombre; $('#correo').value = s.correo; $('#telefono').value = s.telefono;
+    $('#estado').value = s.estado; $('#membresiaId').value = s.membresiaId ? s.membresiaId._id : '';
+    $('#panel').classList.add('editing');
+    $('#formTitulo').textContent = 'Editar socio';
+    $('#btnGuardar').textContent = 'Guardar cambios';
+    $('#btnCancelar').hidden = false;
+    pintar();
+    $('#nombre').focus();
+    if (matchMedia('(max-width:900px)').matches) $('#panel').scrollIntoView();
+  } else if (await confirmar('¿Eliminar socio?', `Se borrará a ${s.nombre}. Esta acción no se puede deshacer.`, 'Eliminar socio')) {
+    try {
+      await api(`${API}/${s._id}`, { method: 'DELETE' });
+      toast('Socio eliminado');
+      if (editandoId === s._id) salirEdicion();
+      await cargar();
+    } catch (err) { toast(err.message, true); }
+  }
+});
+
+/* ---------- Filtros ---------- */
+$('.seg').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  filtroEstado = b.dataset.filtro;
+  $$('.seg button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  cargar();
+});
+$('#buscar').addEventListener('input', debounce(cargar, 300));
+
+cargarPlanes().then(cargar);
+</script>
+</body>
+</html>

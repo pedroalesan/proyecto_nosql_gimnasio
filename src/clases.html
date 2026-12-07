@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clases · Gimnasio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header class="top">
+  <nav class="nav" id="nav" aria-label="Principal"></nav>
+  <div class="top-inner">
+    <div>
+      <h1>Clases</h1>
+      <p>Horarios, cupo e inscripciones. Cada clase tiene un entrenador y una lista de socios.</p>
+    </div>
+    <div class="stats" aria-live="polite">
+      <div class="stat"><b id="stTotal">0</b><span>clases</span></div>
+      <div class="stat"><b id="stInscritos">0</b><span>inscripciones</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="panel" id="panel" aria-labelledby="formTitulo">
+    <h2 id="formTitulo">Nueva clase</h2>
+    <form id="form" novalidate>
+      <div class="form-error" id="formError" role="alert"></div>
+      <p class="hint" id="sinEntrenadores" hidden>Primero registra un entrenador en <a href="entrenadores.html">Entrenadores</a>.</p>
+
+      <label class="field">Nombre de la clase
+        <input type="text" id="nombreClase" maxlength="60" placeholder="Ej. Spinning" autocomplete="off" required>
+      </label>
+      <label class="field">Horario
+        <input type="text" id="horario" maxlength="60" placeholder="Lun y Mié 7:00–8:00" autocomplete="off" required>
+      </label>
+      <div class="row">
+        <label class="field">Cupo máximo
+          <input type="number" id="cupoMaximo" min="1" step="1" placeholder="20" required>
+        </label>
+        <label class="field">Entrenador
+          <select id="entrenadorId" required><option value="">Cargando…</option></select>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn primary" id="btnGuardar">Crear clase</button>
+        <button type="button" class="btn" id="btnCancelar" hidden>Cancelar</button>
+      </div>
+    </form>
+  </section>
+
+  <section aria-labelledby="listaTitulo">
+    <div class="toolbar">
+      <h2 id="listaTitulo">Programación</h2>
+      <div class="filters">
+        <input type="search" id="buscar" placeholder="Buscar clase…" aria-label="Buscar clase por nombre">
+      </div>
+    </div>
+    <div class="grid" id="lista" aria-live="polite"></div>
+  </section>
+</main>
+
+<script src="js/app.js"></script>
+<script>
+const API = '/api/clases';
+const form = $('#form');
+let clases = [];
+let socios = [];
+let entrenadores = [];
+let editandoId = null;
+
+async function cargarCatalogos() {
+  try {
+    [entrenadores, socios] = await Promise.all([api('/api/entrenadores'), api('/api/socios')]);
+  } catch (e) { toast(e.message, true); }
+  const sel = $('#entrenadorId');
+  const actual = sel.value;
+  sel.innerHTML = '<option value="">Selecciona…</option>' + entrenadores.map((t) =>
+    `<option value="${t._id}"${t.activo ? '' : ' disabled'}>${esc(t.nombre)} · ${esc(t.especialidad)}${t.activo ? '' : ' (inactivo)'}</option>`).join('');
+  sel.value = actual;
+  $('#sinEntrenadores').hidden = entrenadores.length > 0;
+}
+
+async function cargar() {
+  const q = new URLSearchParams();
+  if ($('#buscar').value.trim()) q.set('nombreClase', $('#buscar').value.trim());
+  $('#lista').innerHTML = '<div class="loading skeleton">Cargando clases…</div>';
+  try {
+    clases = await api(`${API}?${q}`);
+    pintar();
+  } catch (e) {
+    $('#lista').innerHTML = `<div class="empty"><strong>No se pudo cargar</strong><p>${esc(e.message)}</p></div>`;
+  }
+  $('#stTotal').textContent = clases.length;
+  $('#stInscritos').textContent = clases.reduce((n, c) => n + (c.sociosInscritos || []).length, 0);
+}
+
+function pintar() {
+  if (!clases.length) {
+    $('#lista').innerHTML = '<div class="empty"><strong>Sin clases</strong><p>Crea la primera con el formulario o cambia la búsqueda.</p></div>';
+    return;
+  }
+  $('#lista').innerHTML = clases.map((c) => {
+    const ins = c.sociosInscritos || [];
+    const pct = Math.min(100, Math.round((ins.length / c.cupoMaximo) * 100));
+    const llena = ins.length >= c.cupoMaximo;
+    const nivel = llena ? 'full' : pct >= 70 ? 'mid' : '';
+    const ids = new Set(ins.map((s) => s._id));
+    const libres = socios.filter((s) => !ids.has(s._id) && s.estado === 'Activo');
+    const ent = c.entrenadorId;
+    return `
+    <article class="card ${c._id === editandoId ? 'is-editing' : ''}">
+      <div class="card-head">
+        <div style="min-width:0;flex:1">
+          <h3>${esc(c.nombreClase)}</h3>
+          <div class="sub">${esc(c.horario)}</div>
+        </div>
+        <span class="badge ${llena ? 'bad-chip' : 'ok-chip'}">${llena ? 'Llena' : 'Con cupo'}</span>
+      </div>
+      <div class="card-body">
+        <div class="kv"><span>Entrenador</span><b>${ent ? esc(ent.nombre) : '<i>Sin asignar</i>'}</b></div>
+        ${ent ? `<div class="kv"><span>Especialidad · turno</span><span>${esc(ent.especialidad)} · ${esc(ent.turno)}</span></div>` : ''}
+        <div class="kv"><span>Cupo</span><b>${ins.length} / ${c.cupoMaximo}</b></div>
+        <div class="meter ${nivel}" role="meter" aria-valuemin="0" aria-valuemax="${c.cupoMaximo}" aria-valuenow="${ins.length}" aria-label="Ocupación"><i style="width:${pct}%"></i></div>
+        <div class="tags">${ins.length ? ins.map((s) => `
+          <span class="chip">${esc(s.nombre)}<button type="button" data-a="quitar" data-id="${c._id}" data-socio="${s._id}" aria-label="Quitar a ${esc(s.nombre)}">×</button></span>`).join('')
+          : '<span class="sub">Nadie inscrito todavía.</span>'}</div>
+        <div class="enroll">
+          <select aria-label="Inscribir socio en ${esc(c.nombreClase)}" ${llena || !libres.length ? 'disabled' : ''}>
+            <option value="">${llena ? 'Clase llena' : libres.length ? 'Inscribir socio…' : 'Sin socios activos disponibles'}</option>
+            ${libres.map((s) => `<option value="${s._id}">${esc(s.nombre)}</option>`).join('')}
+          </select>
+          <button class="btn small primary" type="button" data-a="inscribir" data-id="${c._id}" style="flex:none" ${llena || !libres.length ? 'disabled' : ''}>Inscribir</button>
+        </div>
+      </div>
+      <div class="card-foot">
+        <button class="btn small" data-a="editar" data-id="${c._id}">Editar</button>
+        <button class="btn small danger" data-a="eliminar" data-id="${c._id}">Eliminar</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+/* ---------- Formulario ---------- */
+function validar() {
+  const malos = [];
+  if (!$('#nombreClase').value.trim()) malos.push('nombreClase');
+  if (!$('#horario').value.trim()) malos.push('horario');
+  if (!(Number($('#cupoMaximo').value) >= 1)) malos.push('cupoMaximo');
+  if (!$('#entrenadorId').value) malos.push('entrenadorId');
+  marcarInvalidos(malos);
+  if (malos.length) mostrarError('Completa los campos marcados. El cupo debe ser de al menos 1.');
+  return !malos.length;
+}
+
+function salirEdicion() {
+  editandoId = null;
+  form.reset();
+  marcarInvalidos([]); mostrarError('');
+  $('#panel').classList.remove('editing');
+  $('#formTitulo').textContent = 'Nueva clase';
+  $('#btnGuardar').textContent = 'Crear clase';
+  $('#btnCancelar').hidden = true;
+  pintar();
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  mostrarError('');
+  if (!validar()) return;
+  const datos = {
+    nombreClase: $('#nombreClase').value.trim(),
+    horario: $('#horario').value.trim(),
+    cupoMaximo: Number($('#cupoMaximo').value),
+    entrenadorId: $('#entrenadorId').value,
+  };
+  if (editandoId) {
+    const actual = clases.find((c) => c._id === editandoId);
+    if (actual && datos.cupoMaximo < actual.sociosInscritos.length) {
+      marcarInvalidos(['cupoMaximo']);
+      return mostrarError(`Ya hay ${actual.sociosInscritos.length} socios inscritos; el cupo no puede ser menor.`);
+    }
+  }
+  const btn = $('#btnGuardar');
+  btn.disabled = true;
+  try {
+    if (editandoId) {
+      await api(`${API}/${editandoId}`, { method: 'PUT', body: datos });
+      toast('Clase actualizada ✔');
+    } else {
+      await api(API, { method: 'POST', body: datos });
+      toast('Clase creada ✔');
+    }
+    salirEdicion();
+    await cargar();
+  } catch (err) {
+    mostrarError(err.message);
+    toast(err.message, true);
+  } finally { btn.disabled = false; }
+});
+
+$('#btnCancelar').addEventListener('click', salirEdicion);
+
+/* ---------- Acciones de tarjeta ---------- */
+async function guardarInscritos(clase, ids, mensaje) {
+  try {
+    await api(`${API}/${clase._id}`, { method: 'PUT', body: { sociosInscritos: ids } });
+    toast(mensaje);
+    await cargar();
+  } catch (err) { toast(err.message, true); }
+}
+
+$('#lista').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  const c = clases.find((x) => x._id === b.dataset.id);
+  if (!c) return;
+  const ids = c.sociosInscritos.map((s) => s._id);
+
+  if (b.dataset.a === 'inscribir') {
+    const sel = b.parentElement.querySelector('select');
+    if (!sel.value) { sel.classList.add('invalid'); sel.focus(); return toast('Elige un socio para inscribir', true); }
+    if (ids.length >= c.cupoMaximo) return toast('La clase ya está llena', true);
+    await guardarInscritos(c, [...ids, sel.value], 'Socio inscrito ✔');
+  } else if (b.dataset.a === 'quitar') {
+    await guardarInscritos(c, ids.filter((id) => id !== b.dataset.socio), 'Socio quitado de la clase');
+  } else if (b.dataset.a === 'editar') {
+    editandoId = c._id;
+    $('#nombreClase').value = c.nombreClase; $('#horario').value = c.horario;
+    $('#cupoMaximo').value = c.cupoMaximo; $('#entrenadorId').value = c.entrenadorId ? c.entrenadorId._id : '';
+    $('#panel').classList.add('editing');
+    $('#formTitulo').textContent = 'Editar clase';
+    $('#btnGuardar').textContent = 'Guardar cambios';
+    $('#btnCancelar').hidden = false;
+    pintar();
+    $('#nombreClase').focus();
+    if (matchMedia('(max-width:900px)').matches) $('#panel').scrollIntoView();
+  } else if (b.dataset.a === 'eliminar') {
+    if (await confirmar('¿Eliminar clase?', `Se borrará «${c.nombreClase}» y sus inscripciones.`, 'Eliminar clase')) {
+      try {
+        await api(`${API}/${c._id}`, { method: 'DELETE' });
+        toast('Clase eliminada');
+        if (editandoId === c._id) salirEdicion();
+        await cargar();
+      } catch (err) { toast(err.message, true); }
+    }
+  }
+});
+
+$('#buscar').addEventListener('input', debounce(cargar, 300));
+
+cargarCatalogos().then(cargar);
+</script>
+</body>
+</html>

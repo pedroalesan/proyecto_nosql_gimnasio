@@ -1,12 +1,122 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gimnasio NoSQL</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gimnasio NoSQL · Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-    <h1>Sistema de Gestión de Gimnasio</h1>
-    <p>Backend conectado correctamente a MongoDB Atlas.</p>
+
+<header class="top">
+  <nav class="nav" id="nav" aria-label="Principal"></nav>
+  <div class="top-inner">
+    <div>
+      <h1>Panel del gimnasio</h1>
+      <p>Resumen en vivo de socios, planes, entrenadores y clases, leído directo de MongoDB Atlas.</p>
+    </div>
+    <div class="status" id="estadoApi" role="status">Conectando…</div>
+  </div>
+</header>
+
+<main class="single">
+  <section aria-label="Módulos">
+    <div class="tiles">
+      <a class="tile" href="socios.html"><span class="go" aria-hidden="true">→</span><b id="nSocios">–</b><h3>Socios</h3><p>Altas, estados y membresía</p></a>
+      <a class="tile" href="membresias.html"><span class="go" aria-hidden="true">→</span><b id="nPlanes">–</b><h3>Membresías</h3><p>Planes, precios y beneficios</p></a>
+      <a class="tile" href="entrenadores.html"><span class="go" aria-hidden="true">→</span><b id="nEntrenadores">–</b><h3>Entrenadores</h3><p>Equipo, turnos y contacto</p></a>
+      <a class="tile" href="clases.html"><span class="go" aria-hidden="true">→</span><b id="nClases">–</b><h3>Clases</h3><p>Horarios, cupos e inscripciones</p></a>
+    </div>
+  </section>
+
+  <section class="cols" style="margin-top:0" aria-label="Indicadores">
+    <div class="box">
+      <h3>Socios por estado</h3>
+      <div class="inner">
+        <div class="stack" id="barraEstados" aria-hidden="true"></div>
+        <div class="legend" id="leyendaEstados"></div>
+      </div>
+    </div>
+    <div class="box">
+      <h3>Ocupación de clases</h3>
+      <div class="inner">
+        <ul class="rank" id="ranking"><li class="skeleton">Cargando…</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="cols" style="margin-top:0" aria-label="Detalle">
+    <div class="box">
+      <h3>Planes más contratados</h3>
+      <div class="inner"><ul class="rank" id="planesTop"><li class="skeleton">Cargando…</li></ul></div>
+    </div>
+    <div class="box">
+      <h3>Últimos socios</h3>
+      <div class="inner"><ul class="rank" id="ultimos"><li class="skeleton">Cargando…</li></ul></div>
+    </div>
+  </section>
+</main>
+
+<script src="js/app.js"></script>
+<script>
+const COLORES = { Activo: '#2e7d4f', Vencido: '#f2c230', Suspendido: '#b3261e' };
+const vacio = (t) => `<li class="sub">${t}</li>`;
+
+async function cargar() {
+  const estado = $('#estadoApi');
+  try {
+    const [socios, planes, entrenadores, clases] = await Promise.all([
+      api('/api/socios'), api('/api/membresias'), api('/api/entrenadores'), api('/api/clases'),
+    ]);
+    estado.textContent = 'API conectada'; estado.className = 'status on';
+
+    $('#nSocios').textContent = socios.length;
+    $('#nPlanes').textContent = planes.length;
+    $('#nEntrenadores').textContent = entrenadores.length;
+    $('#nClases').textContent = clases.length;
+
+    // Socios por estado
+    const total = socios.length || 1;
+    const conteo = Object.keys(COLORES).map((k) => [k, socios.filter((s) => s.estado === k).length]);
+    $('#barraEstados').innerHTML = conteo.map(([k, n]) => `<i style="width:${(n / total) * 100}%;background:${COLORES[k]}"></i>`).join('');
+    $('#leyendaEstados').innerHTML = socios.length
+      ? conteo.map(([k, n]) => `<span style="--c:${COLORES[k]}">${k}: <b>${n}</b></span>`).join('')
+      : '<span class="sub">Aún no hay socios registrados.</span>';
+
+    // Ocupación de clases
+    $('#ranking').innerHTML = clases.length
+      ? [...clases].sort((a, b) => b.sociosInscritos.length / b.cupoMaximo - a.sociosInscritos.length / a.cupoMaximo).slice(0, 5).map((c) => {
+          const n = c.sociosInscritos.length, pct = Math.min(100, Math.round((n / c.cupoMaximo) * 100));
+          return `<li><div class="top-line"><span>${esc(c.nombreClase)}</span><span>${n}/${c.cupoMaximo}</span></div>
+            <div class="meter ${n >= c.cupoMaximo ? 'full' : pct >= 70 ? 'mid' : ''}"><i style="width:${pct}%"></i></div></li>`;
+        }).join('')
+      : vacio('No hay clases creadas.');
+
+    // Planes más contratados
+    const porPlan = planes.map((p) => [p, socios.filter((s) => s.membresiaId && s.membresiaId._id === p._id).length])
+      .sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const maxP = Math.max(1, ...porPlan.map((x) => x[1]));
+    $('#planesTop').innerHTML = porPlan.length
+      ? porPlan.map(([p, n]) => `<li><div class="top-line"><span>${esc(p.nombre)}</span><span>${n} socio${n === 1 ? '' : 's'}</span></div>
+          <div class="meter"><i style="width:${(n / maxP) * 100}%"></i></div></li>`).join('')
+      : vacio('No hay membresías creadas.');
+
+    // Últimos socios
+    $('#ultimos').innerHTML = socios.length
+      ? socios.slice(0, 5).map((s) => `<li><div class="top-line"><span>${esc(s.nombre)}</span>
+          <span class="chip ${{ Activo: 'ok-chip', Vencido: 'warn-chip', Suspendido: 'bad-chip' }[s.estado] || ''}">${esc(s.estado)}</span></div>
+          <span class="sub">${s.membresiaId ? esc(s.membresiaId.nombre) : 'Sin plan'}</span></li>`).join('')
+      : vacio('Aún no hay socios.');
+  } catch (e) {
+    estado.textContent = 'API sin conexión'; estado.className = 'status off';
+    toast(e.message, true);
+    ['ranking', 'planesTop', 'ultimos'].forEach((id) => { $('#' + id).innerHTML = vacio('No se pudo cargar la información.'); });
+  }
+}
+cargar();
+</script>
 </body>
 </html>
