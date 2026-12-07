@@ -21,7 +21,7 @@
   const nav = document.createElement('nav');
   nav.className = 'gnav';
   nav.setAttribute('aria-label', 'Principal');
-  nav.innerHTML = '<div class="gnav-in"><a class="brand" href="index.html">Gym · NoSQL</a>' +
+  nav.innerHTML = '<div class="gnav-in"><a class="brand" href="index.html">GYM Tec</a>' +
     paginas.map(([href, txt]) => `<a href="${href}"${href === actual ? ' aria-current="page"' : ''}>${txt}</a>`).join('') +
     '</div>';
   document.body.prepend(nav);

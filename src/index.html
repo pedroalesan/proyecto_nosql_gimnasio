@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gimnasio NoSQL · Panel</title>
+<title>Panel de control · GYM TEC</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -15,8 +15,8 @@
   <nav class="nav" id="nav" aria-label="Principal"></nav>
   <div class="top-inner">
     <div>
-      <h1>Panel del gimnasio</h1>
-      <p>Resumen en vivo de socios, planes, entrenadores y clases, leído directo de MongoDB Atlas.</p>
+      <h1>PANEL DE CONTROL</h1>
+      <p>Administración general del gimnasio. Consulta el estado de los socios, membresias, entrenadores y clases (actividades)</p>
     </div>
     <div class="status" id="estadoApi" role="status">Conectando…</div>
   </div>
@@ -25,23 +25,23 @@
 <main class="single">
   <section aria-label="Módulos">
     <div class="tiles">
-      <a class="tile" href="socios.html"><span class="go" aria-hidden="true">→</span><b id="nSocios">–</b><h3>Socios</h3><p>Altas, estados y membresía</p></a>
+      <a class="tile" href="socios.html"><span class="go" aria-hidden="true">→</span><b id="nSocios">–</b><h3>Socios</h3><p>Clientes inscritos, altas, membresías y estados de socios</p></a>
       <a class="tile" href="membresias.html"><span class="go" aria-hidden="true">→</span><b id="nPlanes">–</b><h3>Membresías</h3><p>Planes, precios y beneficios</p></a>
-      <a class="tile" href="entrenadores.html"><span class="go" aria-hidden="true">→</span><b id="nEntrenadores">–</b><h3>Entrenadores</h3><p>Equipo, turnos y contacto</p></a>
-      <a class="tile" href="clases.html"><span class="go" aria-hidden="true">→</span><b id="nClases">–</b><h3>Clases</h3><p>Horarios, cupos e inscripciones</p></a>
+      <a class="tile" href="entrenadores.html"><span class="go" aria-hidden="true">→</span><b id="nEntrenadores">–</b><h3>Entrenadores</h3><p>Especialidad, turno y contacto</p></a>
+      <a class="tile" href="clases.html"><span class="go" aria-hidden="true">→</span><b id="nClases">–</b><h3>Clases</h3><p>Actividades programadas, horarios, cupos e inscripciones</p></a>
     </div>
   </section>
 
   <section class="cols" style="margin-top:0" aria-label="Indicadores">
     <div class="box">
-      <h3>Socios por estado</h3>
+      <h3>Estado de socios</h3>
       <div class="inner">
         <div class="stack" id="barraEstados" aria-hidden="true"></div>
         <div class="legend" id="leyendaEstados"></div>
       </div>
     </div>
     <div class="box">
-      <h3>Ocupación de clases</h3>
+      <h3>Disponibilidad de clases</h3>
       <div class="inner">
         <ul class="rank" id="ranking"><li class="skeleton">Cargando…</li></ul>
       </div>
