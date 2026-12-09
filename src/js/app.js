@@ -104,3 +104,29 @@ function marcarInvalidos(ids) {
   ids.forEach((id) => $('#' + id).classList.add('invalid'));
   if (ids.length) $('#' + ids[0]).focus();
 }
+
+/* ---------- Footer común ---------- */
+function pintarFooter() {
+  if ($('.site-footer')) return;
+  const f = document.createElement('footer');
+  f.className = 'site-footer';
+  f.innerHTML = `
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="logo" href="index.html" aria-label="GYM TEC, ir al inicio"><img src="imgs/logogymtec.png" alt="GYM TEC"></a>
+        <p>Sistema integral de gestión del gimnasio: socios, membresías, entrenadores y clases en un solo lugar.</p>
+      </div>
+      <p class="foot-lema" aria-label="Disciplina, salud y bienestar">
+        <span>Disciplina</span><span>Salud</span><span>Bienestar</span>
+      </p>
+    </div>
+    <div class="foot-bottom">
+      <div class="foot-bottom-in">
+        <span>© ${new Date().getFullYear()} GYM TEC<span class="sep">·</span>Todos los derechos reservados</span>
+        <button type="button" class="foot-top" id="footTop">Volver arriba ↑</button>
+      </div>
+    </div>`;
+  document.body.append(f);
+  $('#footTop').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+}
+document.addEventListener('DOMContentLoaded', pintarFooter);
