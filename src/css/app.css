@@ -748,3 +748,23 @@ label.field .contador.lleno { color: var(--naranja-2); }
   font-weight: 600; padding: 6px 14px; border-radius: 6px; transition: background .12s, border-color .12s;
 }
 .foot-top:hover { background: var(--naranja); border-color: var(--naranja); }
+
+/* =====================================================
+   Clases: selector de días y botón Inscribir
+   (pegar al final de app.css)
+   ===================================================== */
+.dias-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.dia-pill { position: relative; cursor: pointer; user-select: none; }
+.dia-pill input { position: absolute; opacity: 0; pointer-events: none; }
+.dia-pill span {
+  display: inline-block; padding: 6px 11px; border-radius: 999px;
+  border: 1.5px solid var(--campo); background: var(--blanco); color: var(--azul);
+  font-size: .85rem; font-weight: 600; transition: all .15s ease;
+}
+.dia-pill input:checked + span { background: var(--azul); border-color: var(--azul); color: #fff; }
+.dia-pill input:focus-visible + span { outline: 2px solid var(--naranja); outline-offset: 2px; }
+.dias-group.invalid { padding: 4px; border-radius: 12px; outline: 1.5px solid var(--danger); }
+
+/* Inscribir deshabilitado: apagado, sin spinner de "guardando" */
+.enroll .btn.primary:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; }
+.enroll .btn.primary:disabled::before { display: none; }
