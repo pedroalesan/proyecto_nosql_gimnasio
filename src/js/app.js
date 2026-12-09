@@ -285,3 +285,61 @@ function pintarFooter() {
   $('#footTop').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 }
 document.addEventListener('DOMContentLoaded', pintarFooter);
+
+/* ---------- Contadores animados y barras que se llenan ---------- */
+const SEL_NUM = '.stat b, .tile b';
+const SEL_BARRA = '.meter i, .stack i';
+const rafs = new WeakMap();
+
+function animarNumero(el, destino) {
+  const desde = Number(el.dataset.mostrado || 0);
+  cancelAnimationFrame(rafs.get(el));
+  if (desde === destino) { el.dataset.mostrado = String(destino); el.textContent = destino; return; }
+  const dur = Math.min(1400, 700 + Math.abs(destino - desde) * 18);
+  const t0 = performance.now();
+  const paso = (t) => {
+    const p = Math.min(1, (t - t0) / dur);
+    const e = 1 - Math.pow(1 - p, 4);                 // easeOutQuart
+    const v = Math.round(desde + (destino - desde) * e);
+    el.dataset.mostrado = String(v);
+    el.textContent = v;
+    if (p < 1) rafs.set(el, requestAnimationFrame(paso));
+    else { el.classList.remove('contando'); }
+  };
+  el.classList.add('contando');
+  rafs.set(el, requestAnimationFrame(paso));
+}
+
+function llenarBarra(el, indice) {
+  if (el.dataset.llena || el.closest('.sk, .sk-li, [class*="sk-"]')) return;
+  const ancho = el.style.width;
+  if (!ancho) return;
+  el.dataset.llena = '1';
+  el.style.transition = 'none';
+  el.style.width = '0%';
+  void el.offsetWidth;                                 // fuerza el reflujo
+  el.style.transition = `width .9s cubic-bezier(.2,.8,.2,1) ${120 + indice * 90}ms`;
+  el.style.width = ancho;
+}
+
+function iniciarContadoresYBarras() {
+  if (reducirMovimiento()) return;
+  new MutationObserver((muts) => {
+    for (const m of muts) {
+      // 1) números: se cambió el texto de un contador
+      const base = m.target.nodeType === 3 ? m.target.parentElement : m.target;
+      const num = base && base.closest ? base.closest(SEL_NUM) : null;
+      if (num) {
+        const t = num.textContent.trim();
+        if (t !== num.dataset.mostrado && /^\d+$/.test(t)) animarNumero(num, Number(t));
+      }
+      // 2) barras: se insertaron nuevas
+      m.addedNodes.forEach((n) => {
+        if (n.nodeType !== 1) return;
+        const barras = n.matches(SEL_BARRA) ? [n] : [...n.querySelectorAll(SEL_BARRA)];
+        barras.forEach((b) => llenarBarra(b, [...b.parentElement.children].indexOf(b)));
+      });
+    }
+  }).observe(document.body, { childList: true, characterData: true, subtree: true });
+}
+document.addEventListener('DOMContentLoaded', iniciarContadoresYBarras);
