@@ -63,18 +63,22 @@
     <div class="toolbar">
       <h2 id="listaTitulo">Directorio</h2>
       <div class="filters">
-        <input type="search" id="buscar" placeholder="Buscar por nombre…" aria-label="Buscar por nombre">
+        <input type="search" id="buscar" placeholder="Buscar socio…" aria-label="Buscar socio por nombre, correo o teléfono" title="Busca por nombre, correo o teléfono">
+        <select id="filtroMembresia" aria-label="Filtrar por membresía">
+          <option value="">Todas las membresías</option>
+        </select>
         <div class="seg" role="group" aria-label="Filtrar por estado">
           <button type="button" data-filtro="" aria-pressed="true">Todos</button>
           <button type="button" data-filtro="Activo" aria-pressed="false">Activos</button>
           <button type="button" data-filtro="Vencido" aria-pressed="false">Vencidos</button>
           <button type="button" data-filtro="Suspendido" aria-pressed="false">Suspendidos</button>
         </div>
+        <button type="button" class="btn small" id="btnLimpiar" hidden>Limpiar filtros</button>
       </div>
     </div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Socio</th><th>Teléfono</th><th>Membresía</th><th>Estado</th><th><span class="sr" hidden>Acciones</span></th></tr></thead>
+        <thead><tr><th>Socio</th><th>Teléfono</th><th>Membresía</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
         <tbody id="lista" aria-live="polite"></tbody>
       </table>
     </div>
@@ -85,33 +89,70 @@
 <script>
 const API = '/api/socios';
 const form = $('#form');
-let socios = [];        // lista cargada
-let planes = [];        // membresías activas
+let todos = [];         // lista completa cargada del servidor
+let planes = [];        // membresías
 let editandoId = null;
 let filtroEstado = '';
 
 const CLASE_ESTADO = { Activo: 'ok-chip', Vencido: 'warn-chip', Suspendido: 'bad-chip' };
+
+/* ---------- Utilidades de búsqueda y filtros ---------- */
+// minúsculas y sin acentos
+const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+function coincideBusqueda(s, q) {
+  if (!q) return true;
+  if (norm(`${s.nombre} ${s.correo} ${s.telefono}`).includes(norm(q))) return true;
+  // Si parece un teléfono, compara solo dígitos (ignora espacios, guiones, paréntesis)
+  if (/^[\d\s\-()+]+$/.test(q)) {
+    const d = q.replace(/\D/g, '');
+    return !!d && String(s.telefono).replace(/\D/g, '').includes(d);
+  }
+  return false;
+}
+
+function coincideMembresia(s, filtro) {
+  if (!filtro) return true;
+  if (filtro === 'sin-plan') return !s.membresiaId;
+  return !!s.membresiaId && s.membresiaId._id === filtro;
+}
+
+function sociosFiltrados() {
+  const q = $('#buscar').value.trim();
+  const mem = $('#filtroMembresia').value;
+  return todos.filter((s) =>
+    (!filtroEstado || s.estado === filtroEstado) &&
+    coincideMembresia(s, mem) &&
+    coincideBusqueda(s, q));
+}
 
 /* ---------- Carga ---------- */
 async function cargarPlanes() {
   try {
     planes = await api('/api/membresias');
   } catch (e) { toast(e.message, true); planes = []; }
+
+  // Select del formulario
   const sel = $('#membresiaId');
   const actual = sel.value;
   sel.innerHTML = '<option value="">Selecciona un plan…</option>' + planes.map((p) =>
     `<option value="${p._id}"${p.activa ? '' : ' disabled'}>${esc(p.nombre)} · $${p.precio}${p.activa ? '' : ' (inactivo)'}</option>`).join('');
   sel.value = actual;
   $('#sinPlanes').hidden = planes.some((p) => p.activa);
+
+  // Select del filtro (incluye inactivos: pueden tener socios)
+  const f = $('#filtroMembresia');
+  const fActual = f.value;
+  f.innerHTML = '<option value="">Todas las membresías</option>' +
+    planes.map((p) => `<option value="${p._id}">${esc(p.nombre)}${p.activa ? '' : ' (inactivo)'}</option>`).join('') +
+    '<option value="sin-plan">Sin plan</option>';
+  f.value = fActual;
 }
 
 async function cargar() {
-  const q = new URLSearchParams();
-  if (filtroEstado) q.set('estado', filtroEstado);
-  if ($('#buscar').value.trim()) q.set('nombre', $('#buscar').value.trim());
   $('#lista').innerHTML = skeleton('fila', 4, 5);
   try {
-    socios = await api(`${API}?${q}`);
+    todos = await api(API);
     pintar();
   } catch (e) {
     $('#lista').innerHTML = `<tr><td colspan="5"><div class="empty"><strong>No se pudo cargar</strong><p>${esc(e.message)}</p></div></td></tr>`;
@@ -119,26 +160,31 @@ async function cargar() {
   actualizarStats();
 }
 
-async function actualizarStats() {
-  try {
-    const todos = await api(API);
-    $('#stTotal').textContent = todos.length;
-    $('#stActivos').textContent = todos.filter((s) => s.estado === 'Activo').length;
-  } catch { /* el error ya se mostró */ }
+function actualizarStats() {
+  $('#stTotal').textContent = todos.length;
+  $('#stActivos').textContent = todos.filter((s) => s.estado === 'Activo').length;
 }
 
 function pintar() {
   const tb = $('#lista');
-  if (!socios.length) {
-    tb.innerHTML = `<tr><td colspan="5"><div class="empty"><strong>Sin socios</strong><p>Registra al primero con el formulario o cambia los filtros.</p></div></td></tr>`;
+  const lista = sociosFiltrados();
+  const hayFiltros = !!(filtroEstado || $('#buscar').value.trim() || $('#filtroMembresia').value);
+  $('#btnLimpiar').hidden = !hayFiltros;
+
+  if (!lista.length) {
+    tb.innerHTML = `<tr><td colspan="5"><div class="empty">${
+      todos.length
+        ? '<strong>No se encontraron socios</strong><p>Prueba con otra búsqueda o limpia los filtros.</p>'
+        : '<strong>Sin socios</strong><p>Registra al primero con el formulario.</p>'
+    }</div></td></tr>`;
     return;
   }
-  tb.innerHTML = socios.map((s) => `
+  tb.innerHTML = lista.map((s) => `
     <tr class="${s._id === editandoId ? 'is-editing' : ''}">
       <td><b>${esc(s.nombre)}</b><div class="sub">${esc(s.correo)}</div></td>
-      <td>${esc(s.telefono)}</td>
-      <td>${s.membresiaId ? esc(s.membresiaId.nombre) : '<span class="sub">Sin plan</span>'}</td>
-      <td><span class="chip ${CLASE_ESTADO[s.estado] || ''}">${esc(s.estado)}</span></td>
+      <td data-label="Teléfono">${esc(s.telefono)}</td>
+      <td data-label="Membresía">${s.membresiaId ? esc(s.membresiaId.nombre) : '<span class="sub">Sin plan</span>'}</td>
+      <td data-label="Estado"><span class="chip ${CLASE_ESTADO[s.estado] || ''}">${esc(s.estado)}</span></td>
       <td class="acts">
         <button class="btn small" data-a="editar" data-id="${s._id}">Editar</button>
         <button class="btn small danger" data-a="eliminar" data-id="${s._id}">Eliminar</button>
@@ -204,7 +250,7 @@ $('#btnCancelar').addEventListener('click', salirEdicion);
 $('#lista').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-a]');
   if (!b) return;
-  const s = socios.find((x) => x._id === b.dataset.id);
+  const s = todos.find((x) => x._id === b.dataset.id);
   if (!s) return;
   if (b.dataset.a === 'editar') {
     editandoId = s._id;
@@ -233,9 +279,17 @@ $('.seg').addEventListener('click', (e) => {
   if (!b) return;
   filtroEstado = b.dataset.filtro;
   $$('.seg button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-  cargar();
+  pintar();
 });
-$('#buscar').addEventListener('input', debounce(cargar, 300));
+$('#buscar').addEventListener('input', pintar);
+$('#filtroMembresia').addEventListener('change', pintar);
+$('#btnLimpiar').addEventListener('click', () => {
+  $('#buscar').value = '';
+  $('#filtroMembresia').value = '';
+  filtroEstado = '';
+  $$('.seg button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.filtro === ''));
+  pintar();
+});
 
 $('#lista').innerHTML = skeleton('fila', 4, 5); // visible mientras llegan los planes
 cargarPlanes().then(cargar);
