@@ -280,7 +280,7 @@ function pintarFooter() {
     </div>
     <div class="foot-bottom">
       <div class="foot-bottom-in">
-        <span>© ${new Date().getFullYear()} GYM TEC<span class="sep">·</span>Todos los derechos reservados</span>
+        <span>© ${new Date().getFullYear()} GYMTEC<span class="sep">·</span>Todos los derechos reservados</span>
         <button type="button" class="foot-top" id="footTop">Volver arriba ↑</button>
       </div>
     </div>`;
