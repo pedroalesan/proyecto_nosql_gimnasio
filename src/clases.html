@@ -191,7 +191,7 @@ async function cargarCatalogos() {
 async function cargar() {
   const q = new URLSearchParams();
   if ($('#buscar').value.trim()) q.set('nombreClase', $('#buscar').value.trim());
-  $('#lista').innerHTML = '<div class="loading skeleton">Cargando clases…</div>';
+  $('#lista').innerHTML = skeleton('clase', 3);
   try {
     clases = await api(`${API}?${q}`);
     pintar();
@@ -384,6 +384,7 @@ $('#lista').addEventListener('click', async (e) => {
 
 $('#buscar').addEventListener('input', debounce(cargar, 300));
 
+$('#lista').innerHTML = skeleton('clase', 3); // visible mientras llegan los catálogos
 cargarCatalogos().then(cargar);
 </script>
 </body>

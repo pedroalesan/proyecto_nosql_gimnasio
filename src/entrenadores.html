@@ -94,7 +94,7 @@ async function cargar() {
   const q = new URLSearchParams();
   if (filtroTurno) q.set('turno', filtroTurno);
   if ($('#buscar').value.trim()) q.set('especialidad', $('#buscar').value.trim());
-  $('#lista').innerHTML = '<div class="loading skeleton">Cargando entrenadores…</div>';
+  $('#lista').innerHTML = skeleton('entrenador', 3);
   try {
     lista = await api(`${API}?${q}`);
     pintar();

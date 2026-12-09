@@ -88,10 +88,119 @@ function pintarNav() {
   const nav = $('#nav');
   if (!nav) return;
   const actual = location.pathname.split('/').pop() || 'index.html';
-  nav.innerHTML = '<a class="logo" href="index.html" aria-label="GYM TEC, ir al inicio"><img src="imgs/logogymtec.png" alt="GYM TEC"></a>' + PAGINAS.map(([href, txt]) =>
+  const links = PAGINAS.map(([href, txt]) =>
     `<a href="${href}"${href === actual ? ' aria-current="page"' : ''}>${txt}</a>`).join('');
+
+  // En escritorio .nav-menu es "transparente" (display: contents) y los links
+  // quedan en fila; en móvil se vuelve un panel colapsable (ver app.css).
+  nav.innerHTML = `
+    <a class="logo" href="index.html" aria-label="GYM TEC, ir al inicio"><img src="imgs/logogymtec.png" alt="GYM TEC"></a>
+    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="navMenu" aria-label="Abrir menú">
+      <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="nav-toggle-txt">Menú</span>
+    </button>
+    <div class="nav-menu" id="navMenu"><div class="nav-menu-in"><div class="nav-links">${links}</div></div></div>`;
+
+  const btn = $('.nav-toggle', nav);
+  const menu = $('#navMenu');
+  const abrir = (si) => {
+    menu.classList.toggle('open', si);
+    btn.setAttribute('aria-expanded', si);
+    btn.setAttribute('aria-label', si ? 'Cerrar menú' : 'Abrir menú');
+  };
+  btn.addEventListener('click', () => abrir(!menu.classList.contains('open')));
+  // Cerrar con Escape, al tocar fuera o al volver a pantalla ancha
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menu.classList.contains('open')) { abrir(false); btn.focus(); }
+  });
+  document.addEventListener('click', (e) => { if (!nav.contains(e.target)) abrir(false); });
+  matchMedia('(min-width: 821px)').addEventListener('change', (e) => { if (e.matches) abrir(false); });
 }
 document.addEventListener('DOMContentLoaded', pintarNav);
+
+/* ---------- Tablas responsivas ----------
+   Copia el texto de cada <th> al atributo data-label de sus celdas.
+   En pantallas angostas app.css convierte cada fila en tarjeta y usa
+   esas etiquetas. Se vuelve a aplicar sola cada vez que cambia el <tbody>,
+   así que las páginas no tienen que hacer nada. */
+function tablasResponsivas() {
+  $$('.table-wrap table').forEach((tabla) => {
+    const etiquetas = $$('thead th', tabla).map((th) => th.textContent.trim());
+    const etiquetar = () => $$('tbody tr', tabla).forEach((tr) => {
+      [...tr.cells].forEach((td, i) => {
+        if (td.colSpan === 1 && etiquetas[i]) td.dataset.label = etiquetas[i];
+      });
+    });
+    etiquetar();
+    $$('tbody', tabla).forEach((tb) => new MutationObserver(etiquetar).observe(tb, { childList: true }));
+  });
+}
+document.addEventListener('DOMContentLoaded', tablasResponsivas);
+
+/* ---------- Skeletons de carga ----------
+   skeleton(tipo, cantidad, columnas) devuelve HTML con bloques grises
+   animados que imitan la forma del contenido real.
+   Tipos: 'pass' (membresías), 'entrenador', 'clase', 'fila' (tabla),
+          'rank' (lista con barra), 'lista' (nombre + subtítulo). */
+const SK_AVISO = '<span class="sr-only" role="status">Cargando…</span>';
+const sk = (clases) => `<span class="sk ${clases}"></span>`;
+const SK_PIE = `<div class="sk-foot">${sk('sk-btn')}${sk('sk-btn')}</div>`;
+const SK_PLANTILLAS = {
+  pass: () => `
+    <div class="sk-card" aria-hidden="true">
+      <div class="sk-head">${sk('sk-title w60')}${sk('sk-pill')}</div>
+      <div class="sk-body">
+        ${sk('sk-price w45')}${sk('sk-line w35')}
+        <div class="sk-gap"></div>
+        ${sk('sk-line w80')}${sk('sk-line w65')}${sk('sk-line w70')}
+      </div>${SK_PIE}
+    </div>`,
+  entrenador: () => `
+    <div class="sk-card sk-bajo" aria-hidden="true">
+      <div class="sk-head">${sk('sk-avatar')}
+        <div class="sk-grow">${sk('sk-title w80')}${sk('sk-line w50')}</div>${sk('sk-pill')}</div>
+      <div class="sk-body">
+        <div class="sk-kv">${sk('sk-line w30')}${sk('sk-line w25')}</div>
+        <div class="sk-kv">${sk('sk-line w30')}${sk('sk-line w35')}</div>
+      </div>${SK_PIE}
+    </div>`,
+  clase: () => `
+    <div class="sk-card" aria-hidden="true">
+      <div class="sk-head"><div class="sk-grow">${sk('sk-title w70')}${sk('sk-line w80')}</div>${sk('sk-pill')}</div>
+      <div class="sk-body">
+        <div class="sk-kv">${sk('sk-line w30')}${sk('sk-line w40')}</div>
+        <div class="sk-kv">${sk('sk-line w20')}${sk('sk-line w15')}</div>
+        ${sk('sk-meter')}
+        <div class="sk-kv sk-start">${sk('sk-pill')}${sk('sk-pill')}</div>
+        ${sk('sk-input')}
+      </div>${SK_PIE}
+    </div>`,
+  fila: (cols = 5) => `
+    <tr class="sk-row">
+      <td>${sk('sk-line w70')}${sk('sk-line sk-sub w90')}</td>
+      ${Array.from({ length: Math.max(0, cols - 3) }, () => `<td>${sk('sk-line w80')}</td>`).join('')}
+      <td>${sk('sk-pill')}</td>
+      <td class="acts"><div class="sk-acts">${sk('sk-btn sk-btn-sm')}${sk('sk-btn sk-btn-sm')}</div></td>
+    </tr>`,
+  rank: () => `
+    <li class="sk-li">
+      <div class="top-line">${sk('sk-line w40')}${sk('sk-line w15')}</div>${sk('sk-meter')}
+    </li>`,
+  lista: () => `
+    <li class="sk-li">
+      <div class="top-line">${sk('sk-line w50')}${sk('sk-pill')}</div>${sk('sk-line w30')}
+    </li>`,
+};
+
+function skeleton(tipo, cantidad = 3, columnas = 5) {
+  const plantilla = SK_PLANTILLAS[tipo];
+  if (!plantilla) return `<div class="loading">Cargando…</div>`;
+  const items = Array.from({ length: cantidad }, () => plantilla(columnas)).join('');
+  // En filas y listas el aviso para lectores de pantalla va dentro del primer elemento
+  if (tipo === 'fila') return items.replace('<td>', `<td>${SK_AVISO}`);
+  if (tipo === 'rank' || tipo === 'lista') return items.replace('<div class="top-line">', `${SK_AVISO}<div class="top-line">`);
+  return SK_AVISO + items;
+}
 
 /* ---------- Helpers de formulario ---------- */
 function mostrarError(msg) {

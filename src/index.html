@@ -43,7 +43,7 @@
     <div class="box">
       <h3>Disponibilidad de clases</h3>
       <div class="inner">
-        <ul class="rank" id="ranking"><li class="skeleton">Cargando…</li></ul>
+        <ul class="rank" id="ranking"></ul>
       </div>
     </div>
   </section>
@@ -51,11 +51,11 @@
   <section class="cols" style="margin-top:0" aria-label="Detalle">
     <div class="box">
       <h3>Planes más contratados</h3>
-      <div class="inner"><ul class="rank" id="planesTop"><li class="skeleton">Cargando…</li></ul></div>
+      <div class="inner"><ul class="rank" id="planesTop"></ul></div>
     </div>
     <div class="box">
       <h3>Últimos socios</h3>
-      <div class="inner"><ul class="rank" id="ultimos"><li class="skeleton">Cargando…</li></ul></div>
+      <div class="inner"><ul class="rank" id="ultimos"></ul></div>
     </div>
   </section>
 </main>
@@ -67,11 +67,19 @@ const vacio = (t) => `<li class="sub">${t}</li>`;
 
 async function cargar() {
   const estado = $('#estadoApi');
+  // Skeletons mientras llega la información
+  $$('.tile b').forEach((b) => { b.innerHTML = '<span class="sk sk-num"></span>'; });
+  $('#barraEstados').classList.add('sk');
+  $('#leyendaEstados').innerHTML = '<span class="sk sk-pill"></span>'.repeat(3);
+  $('#ranking').innerHTML = skeleton('rank', 3);
+  $('#planesTop').innerHTML = skeleton('rank', 3);
+  $('#ultimos').innerHTML = skeleton('lista', 3);
   try {
     const [socios, planes, entrenadores, clases] = await Promise.all([
       api('/api/socios'), api('/api/membresias'), api('/api/entrenadores'), api('/api/clases'),
     ]);
     estado.textContent = 'API conectada'; estado.className = 'status on';
+    $('#barraEstados').classList.remove('sk');
 
     $('#nSocios').textContent = socios.length;
     $('#nPlanes').textContent = planes.length;
@@ -112,6 +120,9 @@ async function cargar() {
       : vacio('Aún no hay socios.');
   } catch (e) {
     estado.textContent = 'API sin conexión'; estado.className = 'status off';
+    $('#barraEstados').classList.remove('sk');
+    $$('.tile b').forEach((b) => { b.textContent = '–'; });
+    $('#leyendaEstados').innerHTML = '';
     toast(e.message, true);
     ['ranking', 'planesTop', 'ultimos'].forEach((id) => { $('#' + id).innerHTML = vacio('No se pudo cargar la información.'); });
   }

@@ -109,7 +109,7 @@ async function cargar() {
   const q = new URLSearchParams();
   if (filtroEstado) q.set('estado', filtroEstado);
   if ($('#buscar').value.trim()) q.set('nombre', $('#buscar').value.trim());
-  $('#lista').innerHTML = '<tr><td colspan="5" class="skeleton">Cargando socios…</td></tr>';
+  $('#lista').innerHTML = skeleton('fila', 4, 5);
   try {
     socios = await api(`${API}?${q}`);
     pintar();
@@ -237,6 +237,7 @@ $('.seg').addEventListener('click', (e) => {
 });
 $('#buscar').addEventListener('input', debounce(cargar, 300));
 
+$('#lista').innerHTML = skeleton('fila', 4, 5); // visible mientras llegan los planes
 cargarPlanes().then(cargar);
 </script>
 </body>
