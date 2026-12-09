@@ -40,8 +40,54 @@ async function api(url, { method = 'GET', body } = {}) {
   let data = null;
   try { data = await res.json(); } catch { /* sin cuerpo */ }
   if (!res.ok) throw new Error(mensajeError(data, res.status));
+  const id = url.split('?')[0].split('/').pop();
+  if (method === 'DELETE') await animarSalida(id);
+  if (method === 'POST') pendienteAnim = { tipo: 'nuevo' };
+  if (method === 'PUT') pendienteAnim = { tipo: 'editado', id };
   return data;
 }
+
+/* ---------- Animaciones de lista (entrada / resaltado / salida) ---------- */
+let pendienteAnim = null;
+const reducirMovimiento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const filaDe = (id) => {
+  const b = $$('#lista [data-id]').find((x) => x.dataset.id === id);
+  return b ? b.closest('article, tr') : null;
+};
+/** Desvanece el elemento eliminado antes de que se recargue la lista. */
+async function animarSalida(id) {
+  const el = filaDe(id);
+  if (!el || reducirMovimiento()) return;
+  el.classList.add('anim-out');
+  await new Promise((r) => setTimeout(r, 340));
+}
+function iniciarAnimacionesLista() {
+  const lista = $('#lista');
+  if (!lista) return;
+  let previos = new Set();
+  let cargaInicial = false;
+  const alRenderizar = () => {
+    const items = [...lista.children].filter((el) => el.querySelector('[data-id]'));
+    const ids = new Set(items.map((el) => el.querySelector('[data-id]').dataset.id));
+    if (!items.length && !lista.querySelector('.empty')) return;   // todavía cargando
+    const pend = pendienteAnim; pendienteAnim = null;
+    if (!reducirMovimiento()) {
+      let n = 0;
+      items.forEach((el) => {
+        const id = el.querySelector('[data-id]').dataset.id;
+        const nuevo = !previos.has(id);
+        const editado = pend && pend.tipo === 'editado' && pend.id === id;
+        if (!nuevo && !editado) return;
+        if (nuevo) { el.style.setProperty('--i', Math.min(n++, 12)); el.classList.add('anim-in'); }
+        if ((nuevo && cargaInicial && pend && pend.tipo === 'nuevo') || editado) el.classList.add('anim-flash');
+      });
+    }
+    previos = ids;
+    cargaInicial = true;
+  };
+  new MutationObserver(alRenderizar).observe(lista, { childList: true });
+}
+document.addEventListener('DOMContentLoaded', iniciarAnimacionesLista);
 
 /* ---------- Toast ---------- */
 let toastTimer;

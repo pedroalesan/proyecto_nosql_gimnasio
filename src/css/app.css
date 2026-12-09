@@ -575,6 +575,48 @@ dialog .d-actions { display: flex; justify-content: flex-end; gap: 10px; padding
   .seg { max-width: 100%; overflow-x: auto; }
   .seg button { flex: 1 0 auto; white-space: nowrap; }
 }
+/* =====================================================
+   Animaciones (entrada, resaltado y salida)
+   ===================================================== */
+@keyframes anim-entrada {
+  from { opacity: 0; transform: translateY(22px) scale(.96); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes anim-resalte {
+  0%   { box-shadow: 0 0 0 0 rgba(245,124,0,.75); background-color: #fff1de; }
+  50%  { box-shadow: 0 0 0 12px rgba(245,124,0,0); background-color: #fff1de; }
+  100% { box-shadow: 0 0 0 0 rgba(245,124,0,0); }
+}
+@keyframes anim-salida {
+  to { opacity: 0; transform: translateX(40px) scale(.9); filter: blur(2px); }
+}
+@keyframes anim-pop {
+  from { opacity: 0; transform: translateY(14px) scale(.94); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes anim-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes anim-izq  { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes anim-sube { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+.anim-in { animation: anim-entrada .5s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+.anim-in.anim-flash { animation: anim-entrada .5s cubic-bezier(.2,.8,.2,1) backwards, anim-resalte 1.6s ease-out .45s backwards; }
+.anim-flash:not(.anim-in) { animation: anim-resalte 1.4s ease-out backwards; }
+.anim-out { animation: anim-salida .34s cubic-bezier(.5,0,.9,.4) forwards; pointer-events: none; }
+
+/* Página: encabezado, formulario, tarjetas del panel y diálogos */
+header.top .top-inner > div:first-child { animation: anim-sube .6s cubic-bezier(.2,.8,.2,1) backwards; }
+header.top .stats, header.top .status { animation: anim-sube .6s cubic-bezier(.2,.8,.2,1) .12s backwards; }
+.panel { animation: anim-izq .55s cubic-bezier(.2,.8,.2,1) .1s backwards; }
+.toolbar { animation: anim-sube .5s cubic-bezier(.2,.8,.2,1) .15s backwards; }
+.tiles > .tile { animation: anim-entrada .55s cubic-bezier(.2,.8,.2,1) backwards; }
+.tiles > .tile:nth-child(2) { animation-delay: .07s; }
+.tiles > .tile:nth-child(3) { animation-delay: .14s; }
+.tiles > .tile:nth-child(4) { animation-delay: .21s; }
+.cols > .box { animation: anim-sube .6s cubic-bezier(.2,.8,.2,1) backwards; }
+.cols > .box:nth-child(2) { animation-delay: .08s; }
+dialog[open] { animation: anim-pop .28s cubic-bezier(.2,.9,.3,1.2) backwards; }
+dialog[open]::backdrop { animation: anim-fade .25s ease backwards; }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
