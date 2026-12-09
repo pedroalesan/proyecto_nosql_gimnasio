@@ -347,7 +347,11 @@ $('#lista').addEventListener('click', async (e) => {
     if (ids.length >= c.cupoMaximo) return toast('La clase ya está llena', true);
     await guardarInscritos(c, [...ids, sel.value], 'Socio inscrito ✔');
   } else if (b.dataset.a === 'quitar') {
-    await guardarInscritos(c, ids.filter((id) => id !== b.dataset.socio), 'Socio quitado de la clase');
+    const socio = c.sociosInscritos.find((s) => s._id === b.dataset.socio);
+    const nombre = socio ? socio.nombre : 'este socio';
+    if (await confirmar('¿Quitar socio de la clase?', `Se quitará a ${nombre} de «${c.nombreClase}». Podrás volver a inscribirlo después.`, 'Quitar socio')) {
+      await guardarInscritos(c, ids.filter((id) => id !== b.dataset.socio), 'Socio quitado de la clase');
+    }
   } else if (b.dataset.a === 'editar') {
     editandoId = c._id;
     marcarInvalidos([]);
