@@ -88,7 +88,7 @@ function pintarNav() {
   const nav = $('#nav');
   if (!nav) return;
   const actual = location.pathname.split('/').pop() || 'index.html';
-  nav.innerHTML = '<a class="brand" href="index.html">GYM Tec</a>' + PAGINAS.map(([href, txt]) =>
+  nav.innerHTML = '<a class="logo" href="index.html" aria-label="GYM TEC, ir al inicio"><img src="imgs/logogymtec.png" alt="GYM TEC"></a>' + PAGINAS.map(([href, txt]) =>
     `<a href="${href}"${href === actual ? ' aria-current="page"' : ''}>${txt}</a>`).join('');
 }
 document.addEventListener('DOMContentLoaded', pintarNav);
