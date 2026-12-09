@@ -8,6 +8,48 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
+<style>
+  .dias-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .dia-pill {
+    cursor: pointer;
+    user-select: none;
+  }
+  .dia-pill input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .dia-pill span {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border, #d8dee9);
+    background: var(--surface, #fff);
+    color: var(--ink, #0f2544);
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: all 0.15s ease;
+  }
+  .dia-pill input:checked + span {
+    background: var(--navy, #0f2544);
+    border-color: var(--navy, #0f2544);
+    color: #fff;
+  }
+  .dia-pill input:focus-visible + span {
+    outline: 2px solid var(--accent, #f97316);
+    outline-offset: 2px;
+  }
+  .dias-group.invalid {
+    padding: 4px;
+    border-radius: 12px;
+    outline: 1.5px solid var(--danger, #dc2626);
+  }
+</style>
 </head>
 <body>
 
@@ -35,9 +77,29 @@
       <label class="field">Nombre de la clase
         <input type="text" id="nombreClase" maxlength="60" placeholder="Ej. Spinning" autocomplete="off" required>
       </label>
-      <label class="field">Horario
-        <input type="text" id="horario" maxlength="60" placeholder="Lun y Mié 7:00–8:00" autocomplete="off" required>
-      </label>
+
+      <div class="field">
+        <span>Días de la semana</span>
+        <div class="dias-group" id="diasGrupo" role="group" aria-label="Días de la clase">
+          <label class="dia-pill"><input type="checkbox" name="dias" value="Lun"><span>Lun</span></label>
+          <label class="dia-pill"><input type="checkbox" name="dias" value="Mar"><span>Mar</span></label>
+          <label class="dia-pill"><input type="checkbox" name="dias" value="Mié"><span>Mié</span></label>
+          <label class="dia-pill"><input type="checkbox" name="dias" value="Jue"><span>Jue</span></label>
+          <label class="dia-pill"><input type="checkbox" name="dias" value="Vie"><span>Vie</span></label>
+          <label class="dia-pill"><input type="checkbox" name="dias" value="Sáb"><span>Sáb</span></label>
+          <label class="dia-pill"><input type="checkbox" name="dias" value="Dom"><span>Dom</span></label>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="field">Hora inicio
+          <input type="time" id="horaInicio" required>
+        </label>
+        <label class="field">Hora fin
+          <input type="time" id="horaFin" required>
+        </label>
+      </div>
+
       <div class="row">
         <label class="field">Cupo máximo
           <input type="number" id="cupoMaximo" min="1" step="1" placeholder="20" required>
@@ -74,6 +136,46 @@ let socios = [];
 let entrenadores = [];
 let editandoId = null;
 
+/* ---------- Helpers de Horario ---------- */
+function formatearHora(hhmm) {
+  const [hStr] = hhmm.split(':');
+  const sufijo = Number(hStr) >= 12 ? 'pm' : 'am';
+  return `${hhmm} ${sufijo}`;
+}
+
+function construirHorario() {
+  const dias = [...document.querySelectorAll('input[name="dias"]:checked')].map((cb) => cb.value);
+  const inicio = $('#horaInicio').value;
+  const fin = $('#horaFin').value;
+
+  const diasTxt = dias.length === 1
+    ? dias[0]
+    : dias.length === 2
+      ? `${dias[0]} y ${dias[1]}`
+      : dias.join(', ');
+
+  return `${diasTxt} · ${formatearHora(inicio)} a ${formatearHora(fin)}`;
+}
+
+function cargarHorarioEnFormulario(horarioStr) {
+  document.querySelectorAll('input[name="dias"]').forEach((cb) => { cb.checked = false; });
+  $('#horaInicio').value = '';
+  $('#horaFin').value = '';
+
+  const match = /^(.+?)\s*·\s*(\d{2}:\d{2})\s*(?:am|pm)\s*a\s*(\d{2}:\d{2})\s*(?:am|pm)$/i.exec((horarioStr || '').trim());
+  if (!match) return false;
+
+  const [, diasParte, inicio, fin] = match;
+  const diasSeleccionados = diasParte.split(/\s*(?:,|y)\s*/);
+  document.querySelectorAll('input[name="dias"]').forEach((cb) => {
+    cb.checked = diasSeleccionados.includes(cb.value);
+  });
+  $('#horaInicio').value = inicio;
+  $('#horaFin').value = fin;
+  return true;
+}
+
+/* ---------- Carga de datos ---------- */
 async function cargarCatalogos() {
   try {
     [entrenadores, socios] = await Promise.all([api('/api/entrenadores'), api('/api/socios')]);
@@ -149,19 +251,36 @@ function pintar() {
 /* ---------- Formulario ---------- */
 function validar() {
   const malos = [];
+  const diasMarcados = document.querySelectorAll('input[name="dias"]:checked').length;
+  const inicio = $('#horaInicio').value;
+  const fin = $('#horaFin').value;
+
   if (!$('#nombreClase').value.trim()) malos.push('nombreClase');
-  if (!$('#horario').value.trim()) malos.push('horario');
+  if (!diasMarcados) malos.push('diasGrupo');
+  if (!inicio) malos.push('horaInicio');
+  if (!fin) malos.push('horaFin');
   if (!(Number($('#cupoMaximo').value) >= 1)) malos.push('cupoMaximo');
   if (!$('#entrenadorId').value) malos.push('entrenadorId');
+
+  if (inicio && fin && fin <= inicio) {
+    malos.push('horaFin');
+    marcarInvalidos(malos);
+    mostrarError('La hora de fin debe ser posterior a la hora de inicio.');
+    return false;
+  }
+
   marcarInvalidos(malos);
-  if (malos.length) mostrarError('Completa los campos marcados. El cupo debe ser de al menos 1.');
+  if (malos.length) {
+    mostrarError('Completa los campos marcados, selecciona al menos un día y verifica que el cupo sea al menos 1.');
+  }
   return !malos.length;
 }
 
 function salirEdicion() {
   editandoId = null;
   form.reset();
-  marcarInvalidos([]); mostrarError('');
+  marcarInvalidos([]);
+  mostrarError('');
   $('#panel').classList.remove('editing');
   $('#formTitulo').textContent = 'Nueva clase';
   $('#btnGuardar').textContent = 'Crear clase';
@@ -175,7 +294,7 @@ form.addEventListener('submit', async (e) => {
   if (!validar()) return;
   const datos = {
     nombreClase: $('#nombreClase').value.trim(),
-    horario: $('#horario').value.trim(),
+    horario: construirHorario(),
     cupoMaximo: Number($('#cupoMaximo').value),
     entrenadorId: $('#entrenadorId').value,
   };
@@ -231,8 +350,15 @@ $('#lista').addEventListener('click', async (e) => {
     await guardarInscritos(c, ids.filter((id) => id !== b.dataset.socio), 'Socio quitado de la clase');
   } else if (b.dataset.a === 'editar') {
     editandoId = c._id;
-    $('#nombreClase').value = c.nombreClase; $('#horario').value = c.horario;
-    $('#cupoMaximo').value = c.cupoMaximo; $('#entrenadorId').value = c.entrenadorId ? c.entrenadorId._id : '';
+    marcarInvalidos([]);
+    mostrarError('');
+    $('#nombreClase').value = c.nombreClase;
+    $('#cupoMaximo').value = c.cupoMaximo;
+    $('#entrenadorId').value = c.entrenadorId ? c.entrenadorId._id : '';
+    const formatoValido = cargarHorarioEnFormulario(c.horario);
+    if (!formatoValido) {
+      mostrarError(`Horario anterior («${c.horario}»): selecciona los días y horas en el nuevo formato.`);
+    }
     $('#panel').classList.add('editing');
     $('#formTitulo').textContent = 'Editar clase';
     $('#btnGuardar').textContent = 'Guardar cambios';
