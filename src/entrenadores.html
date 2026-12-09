@@ -35,7 +35,12 @@
         <input type="text" id="nombre" maxlength="80" placeholder="Ej. Luis Ramírez" autocomplete="off" required>
       </label>
       <label class="field">Especialidad
-        <input type="text" id="especialidad" maxlength="60" placeholder="Crossfit, Yoga, Spinning…" autocomplete="off" required>
+        <select id="especialidad" required>
+          <option value="Varias disciplinas">Varias disciplinas</option>
+          <option>Musculación</option><option>Powerlifting</option><option>Calistenia</option>
+          <option>Yoga</option><option>Pilates</option><option>Zumba</option>
+          <option>Pérdida de peso</option><option>Cross Training</option>
+        </select>
       </label>
       <div class="row">
         <label class="field">Turno
@@ -189,7 +194,11 @@ $('#lista').addEventListener('click', async (e) => {
   if (!t) return;
   if (b.dataset.a === 'editar') {
     editandoId = t._id;
-    $('#nombre').value = t.nombre; $('#especialidad').value = t.especialidad;
+    $('#nombre').value = t.nombre;
+    // Si la especialidad guardada no está en la lista, la agrega para no perderla
+    const sel = $('#especialidad');
+    if (![...sel.options].some((o) => o.value === t.especialidad)) sel.add(new Option(t.especialidad, t.especialidad));
+    sel.value = t.especialidad;
     $('#turno').value = t.turno; $('#telefono').value = t.telefono; $('#activo').checked = t.activo;
     $('#panel').classList.add('editing');
     $('#formTitulo').textContent = 'Editar entrenador';
