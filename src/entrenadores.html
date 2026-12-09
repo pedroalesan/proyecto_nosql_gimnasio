@@ -139,9 +139,9 @@ function validar() {
   if (!$('#nombre').value.trim()) malos.push('nombre');
   if (!$('#especialidad').value.trim()) malos.push('especialidad');
   if (!$('#turno').value) malos.push('turno');
-  if (!/^[\d\s+()-]{7,}$/.test($('#telefono').value.trim())) malos.push('telefono');
+  if ($('#telefono').value.replace(/\D/g, '').length !== 10) malos.push('telefono');
   marcarInvalidos(malos);
-  if (malos.length) mostrarError('Completa los campos marcados. El teléfono debe tener al menos 7 dígitos.');
+  if (malos.length) mostrarError('Completa los campos marcados. El teléfono debe tener 10 dígitos.');
   return !malos.length;
 }
 

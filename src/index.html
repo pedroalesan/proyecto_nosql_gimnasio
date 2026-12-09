@@ -32,6 +32,25 @@
     </div>
   </section>
 
+  <section class="cols" style="margin-top:0" aria-label="Acciones y alertas">
+    <div class="box">
+      <h3>Acciones rápidas</h3>
+      <div class="inner">
+        <div class="quick">
+          <a class="quick-btn" href="socios.html#nuevo"><span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1"/><path d="M19 8v6M16 11h6"/></svg></span><span>Nuevo socio<small>Registrar un miembro</small></span></a>
+          <a class="quick-btn" href="membresias.html#nuevo"><span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg></span><span>Nueva membresía<small>Crear un plan</small></span></a>
+          <a class="quick-btn" href="entrenadores.html#nuevo"><span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg></span><span>Nuevo entrenador<small>Sumar al equipo</small></span></a>
+          <a class="quick-btn" href="clases.html#nuevo"><span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></span><span>Nueva clase<small>Programar horario</small></span></a>
+          <a class="quick-btn" href="clases.html#inscribir"><span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/></svg></span><span>Inscribir en clase<small>Asignar socios a una clase</small></span></a>
+        </div>
+      </div>
+    </div>
+    <div class="box">
+      <h3>Requiere atención <span class="n-alertas" id="nAlertas">0</span></h3>
+      <div class="inner" id="alertas" aria-live="polite"></div>
+    </div>
+  </section>
+
   <section class="cols" style="margin-top:0" aria-label="Indicadores">
     <div class="box">
       <h3>Estado de socios</h3>
@@ -74,6 +93,7 @@ async function cargar() {
   $('#ranking').innerHTML = skeleton('rank', 3);
   $('#planesTop').innerHTML = skeleton('rank', 3);
   $('#ultimos').innerHTML = skeleton('lista', 3);
+  $('#alertas').innerHTML = skeleton('lista', 2);
   try {
     const [socios, planes, entrenadores, clases] = await Promise.all([
       api('/api/socios'), api('/api/membresias'), api('/api/entrenadores'), api('/api/clases'),
@@ -118,11 +138,38 @@ async function cargar() {
           <span class="chip ${{ Activo: 'ok-chip', Vencido: 'warn-chip', Suspendido: 'bad-chip' }[s.estado] || ''}">${esc(s.estado)}</span></div>
           <span class="sub">${s.membresiaId ? esc(s.membresiaId.nombre) : 'Sin plan'}</span></li>`).join('')
       : vacio('Aún no hay socios.');
+
+    // Alertas
+    const ICO = {
+      warn: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+      bad: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>',
+      info: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+    };
+    const nombres = (arr, f) => arr.slice(0, 3).map(f).join(', ') + (arr.length > 3 ? ` y ${arr.length - 3} más` : '');
+    const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+    const alertas = [];
+    const vencidos = socios.filter((s) => s.estado === 'Vencido');
+    const suspendidos = socios.filter((s) => s.estado === 'Suspendido');
+    const sinPlan = socios.filter((s) => !s.membresiaId);
+    const llenas = clases.filter((c) => c.sociosInscritos.length >= c.cupoMaximo);
+    const sinEntrenador = clases.filter((c) => !c.entrenadorId);
+    if (vencidos.length) alertas.push({ tipo: 'warn', t: `${plural(vencidos.length, 'socio con membresía vencida', 'socios con membresía vencida')}`, d: nombres(vencidos, (s) => esc(s.nombre)), href: 'socios.html#estado=Vencido', a: 'Revisar' });
+    if (suspendidos.length) alertas.push({ tipo: 'bad', t: plural(suspendidos.length, 'socio suspendido', 'socios suspendidos'), d: nombres(suspendidos, (s) => esc(s.nombre)), href: 'socios.html#estado=Suspendido', a: 'Revisar' });
+    if (sinPlan.length) alertas.push({ tipo: 'info', t: plural(sinPlan.length, 'socio sin membresía', 'socios sin membresía'), d: nombres(sinPlan, (s) => esc(s.nombre)), href: 'socios.html', a: 'Asignar' });
+    if (llenas.length) alertas.push({ tipo: 'info', t: plural(llenas.length, 'clase sin cupo', 'clases sin cupo'), d: nombres(llenas, (c) => esc(c.nombreClase)), href: 'clases.html', a: 'Ver clases' });
+    if (sinEntrenador.length) alertas.push({ tipo: 'bad', t: plural(sinEntrenador.length, 'clase sin entrenador', 'clases sin entrenador'), d: nombres(sinEntrenador, (c) => esc(c.nombreClase)), href: 'clases.html', a: 'Asignar' });
+    $('#nAlertas').textContent = alertas.length;
+    $('#alertas').innerHTML = alertas.length
+      ? alertas.map((a) => `<div class="alerta ${a.tipo}"><span class="alerta-ico" aria-hidden="true">${ICO[a.tipo]}</span>
+          <div class="txt"><b>${a.t}</b><div class="sub">${a.d}</div></div><a class="btn small" href="${a.href}">${a.a}</a></div>`).join('')
+      : `<div class="alertas-ok"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/></svg><div>Todo en orden<span class="t">No hay socios vencidos ni clases por atender.</span></div></div>`;
   } catch (e) {
     estado.textContent = 'API sin conexión'; estado.className = 'status off';
     $('#barraEstados').classList.remove('sk');
     $$('.tile b').forEach((b) => { b.textContent = '–'; });
     $('#leyendaEstados').innerHTML = '';
+    $('#alertas').innerHTML = '<p class="sub">No se pudo cargar la información.</p>';
+    $('#nAlertas').textContent = '–';
     toast(e.message, true);
     ['ranking', 'planesTop', 'ultimos'].forEach((id) => { $('#' + id).innerHTML = vacio('No se pudo cargar la información.'); });
   }

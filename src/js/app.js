@@ -255,8 +255,11 @@ function mostrarError(msg) {
   box.classList.toggle('show', !!msg);
 }
 function marcarInvalidos(ids) {
-  $$('.invalid').forEach((e) => e.classList.remove('invalid'));
-  ids.forEach((id) => $('#' + id).classList.add('invalid'));
+  $$('.invalid').forEach((e) => pintarErrorCampo(e, ''));
+  ids.forEach((id) => {
+    const el = $('#' + id);
+    pintarErrorCampo(el, mensajeCampo(el) || 'Revisa este campo.');
+  });
   if (ids.length) $('#' + ids[0]).focus();
 }
 
@@ -343,3 +346,159 @@ function iniciarContadoresYBarras() {
   }).observe(document.body, { childList: true, characterData: true, subtree: true });
 }
 document.addEventListener('DOMContentLoaded', iniciarContadoresYBarras);
+
+/* =====================================================
+   Pulido de formularios: errores por campo, contadores,
+   máscara de teléfono y accesos directos (#nuevo, #estado=…)
+   ===================================================== */
+const TIPOS_SIN_VALIDAR = ['checkbox', 'radio', 'hidden', 'search', 'submit', 'button', 'file'];
+const esCampo = (el) => el && el.matches && el.matches('input, select, textarea')
+  && el.form && !TIPOS_SIN_VALIDAR.includes(el.type) && !el.disabled;
+const contenedorCampo = (el) => el.closest('label.field') || el.parentElement;
+
+function mensajeCampo(el) {
+  const v = el.value.trim();
+  if (el.required && !v) return el.tagName === 'SELECT' ? 'Selecciona una opción.' : 'Este campo es obligatorio.';
+  if (!v) return '';
+  if (el.type === 'email' && !/^\S+@\S+\.\S+$/.test(v)) return 'Escribe un correo válido, por ejemplo nombre@correo.com.';
+  if (el.type === 'tel' && v.replace(/\D/g, '').length !== 10) return 'El teléfono debe tener 10 dígitos.';
+  if (el.type === 'number') {
+    const n = Number(v);
+    if (Number.isNaN(n)) return 'Escribe un número válido.';
+    if (el.min !== '' && n < Number(el.min)) return `Debe ser mayor o igual a ${el.min}.`;
+    if (el.max !== '' && n > Number(el.max)) return `Debe ser menor o igual a ${el.max}.`;
+  }
+  return '';
+}
+
+function pintarErrorCampo(el, msg) {
+  const cont = contenedorCampo(el);
+  let m = cont.querySelector('.err-campo');
+  if (!msg) {
+    if (m) m.remove();
+    el.classList.remove('invalid');
+    el.removeAttribute('aria-invalid');
+    el.removeAttribute('aria-describedby');
+    return;
+  }
+  if (!m) {
+    m = document.createElement('small');
+    m.className = 'err-campo';
+    m.id = 'err-' + (el.id || Math.random().toString(36).slice(2, 8));
+    m.setAttribute('role', 'alert');
+    cont.append(m);
+  }
+  if (m.textContent !== msg) m.textContent = msg;
+  if (!el.classList.contains('invalid')) {            // reinicia la vibración
+    el.classList.add('invalid');
+  }
+  el.setAttribute('aria-invalid', 'true');
+  el.setAttribute('aria-describedby', m.id);
+}
+
+/* --- Máscara de teléfono: 55 1234 5678 --- */
+const formatoTel = (digitos) => {
+  const d = digitos.slice(0, 10);
+  return [d.slice(0, 2), d.slice(2, 6), d.slice(6, 10)].filter(Boolean).join(' ');
+};
+function aplicarMascara(el) {
+  const antes = el.value;
+  const pos = el.selectionStart ?? antes.length;
+  const digitosAntes = antes.slice(0, pos).replace(/\D/g, '').length;
+  const nuevo = formatoTel(antes.replace(/\D/g, ''));
+  if (nuevo === antes) return;
+  el.value = nuevo;
+  if (document.activeElement === el) {                // conserva la posición del cursor
+    let cuenta = 0, i = 0;
+    for (; i < nuevo.length && cuenta < digitosAntes; i++) if (/\d/.test(nuevo[i])) cuenta++;
+    el.setSelectionRange(i, i);
+  }
+}
+
+/* --- Contador de caracteres --- */
+function actualizarContador(el) {
+  if (!el._contador) return;
+  const n = el.value.length, max = el.maxLength;
+  const txt = `${n}/${max}`;
+  if (el._contador.textContent !== txt) el._contador.textContent = txt;
+  el._contador.classList.toggle('lleno', n >= max * 0.9);
+}
+
+function iniciarPulidoFormularios() {
+  $$('form input[type=tel]').forEach((el) => {
+    el.maxLength = 12; el.inputMode = 'tel'; el.autocomplete = 'tel-national';
+    el.placeholder = '55 1234 5678';
+    aplicarMascara(el);
+  });
+  $$('form input[maxlength], form textarea[maxlength]').forEach((el) => {
+    if (el.type === 'tel') return;
+    const c = document.createElement('small');
+    c.className = 'contador'; c.setAttribute('aria-hidden', 'true');
+    contenedorCampo(el).append(c);
+    el._contador = c;
+    actualizarContador(el);
+  });
+
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (el.type === 'tel' && el.form) aplicarMascara(el);
+    actualizarContador(el);
+    if (esCampo(el)) {
+      el.dataset.tocado = '1';
+      if (el.classList.contains('invalid')) pintarErrorCampo(el, mensajeCampo(el));
+    }
+  });
+  document.addEventListener('change', (e) => {
+    if (esCampo(e.target) && e.target.classList.contains('invalid')) pintarErrorCampo(e.target, mensajeCampo(e.target));
+  });
+  document.addEventListener('focusin', (e) => {
+    if (e.target.type === 'tel' && e.target.form) aplicarMascara(e.target);
+    actualizarContador(e.target);
+  });
+  document.addEventListener('focusout', (e) => {
+    const el = e.target;
+    if (esCampo(el) && (el.value.trim() !== '' || el.dataset.tocado)) pintarErrorCampo(el, mensajeCampo(el));
+  });
+  document.addEventListener('submit', (e) => {          // marca todos los campos con problema
+    const campos = [...e.target.elements].filter(esCampo);
+    campos.forEach((el) => pintarErrorCampo(el, mensajeCampo(el)));
+    const primero = campos.find((el) => el.classList.contains('invalid'));
+    if (primero) primero.focus();
+  }, true);
+  document.addEventListener('reset', (e) => {
+    setTimeout(() => {
+      [...e.target.elements].filter(esCampo).forEach((el) => { pintarErrorCampo(el, ''); delete el.dataset.tocado; actualizarContador(el); });
+    });
+  });
+  // El código de cada página rellena valores sin disparar eventos: se sincroniza.
+  setInterval(() => {
+    $$('form input[maxlength], form textarea[maxlength]').forEach(actualizarContador);
+    $$('form input[type=tel]').forEach((el) => { if (document.activeElement !== el) aplicarMascara(el); });
+  }, 300);
+}
+document.addEventListener('DOMContentLoaded', iniciarPulidoFormularios);
+
+/* --- Accesos directos desde otras páginas --- */
+function manejarHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!h) return;
+  if (h === 'nuevo') {
+    const panel = $('#panel');
+    if (!panel) return;
+    panel.scrollIntoView({ behavior: reducirMovimiento() ? 'auto' : 'smooth', block: 'start' });
+    panel.classList.add('destello');
+    setTimeout(() => {
+      const f = panel.querySelector('input:not([type=hidden]):not([type=checkbox]), select');
+      if (f) f.focus({ preventScroll: true });
+    }, 450);
+    setTimeout(() => panel.classList.remove('destello'), 1800);
+  } else if (h === 'inscribir') {
+    const l = $('#lista');
+    if (l) l.scrollIntoView({ behavior: reducirMovimiento() ? 'auto' : 'smooth', block: 'start' });
+  } else if (h.startsWith('estado=')) {
+    const v = h.slice(7);
+    const b = $$('.seg button').find((x) => x.dataset.filtro === v);
+    if (b) b.click();
+  }
+}
+document.addEventListener('DOMContentLoaded', () => setTimeout(manejarHash, 60));
